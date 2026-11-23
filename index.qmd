@@ -1,0 +1,190 @@
+---
+title: "Downscaling daily rainfall occurrence over Ceará, Brazil with a hidden Markov model: a reproduction of Robertson et al. (2004)"
+subtitle: "CEVE 543 Final Project"
+author: "Chan Kim"
+date: last-modified
+bibliography: references.bib
+engine: julia
+execute:
+  echo: false      # hide code in the paper; the code lives in scripts/ and below
+  warning: false
+format:
+  pdf:
+    toc: false
+    number-sections: true
+    colorlinks: true
+    fig-pos: "H"
+  html:
+    toc: true
+    number-sections: true
+    code-fold: true
+---
+
+<!--
+HOW THIS FILE WORKS
+- Slow work (download, extraction, fitting the HMMs) happens in scripts/,
+  which save results to data/processed/ and figures/.
+- This file only READS those saved results, so it renders quickly.
+- Render: in a terminal at the repo root, run   quarto render index.qmd
+  (or click "Preview" in VS Code). Output: index.pdf and index.html.
+- Limit: 10 pages, excluding references.
+- Lines starting with TODO are notes to yourself. Delete them before submitting.
+-->
+
+```{julia}
+#| output: false
+# Use this project's package environment. Only light packages here,
+# so rendering stays fast (no Turing).
+using Pkg
+proj_dir = dirname(@__FILE__)   # same pattern as the course labs
+Pkg.activate(proj_dir)
+using CSV, DataFrames, Printf, Statistics
+
+procdir = joinpath(proj_dir, "data", "processed")
+figdir  = joinpath(proj_dir, "figures")
+```
+
+# Introduction {#sec-intro}
+
+TODO: The hazard question, in one or two sentences (e.g., how long are the dry spells
+within the Feb–Apr rainy season in Ceará, and how predictable are they from year to year?).
+
+TODO: The decision it informs and who makes it (e.g., a Ceará water-resources manager
+planning reservoir releases for the season). This must match the decision-maker in
+your proposal and memo.
+
+TODO: What Robertson et al. [-@robertson2004] did, in two or three sentences, and what
+this project adds (reproducing it with a different, freely available dataset;
+comparing approaches that differ in a key assumption).
+
+TODO: Quote the prediction from your proposal here (word for word). You will say
+whether it held in @sec-discussion.
+
+# Data {#sec-data}
+
+## Daily rainfall
+
+TODO: Describe the CPC Unified Gauge-Based Analysis of Daily Precipitation
+[@chen2008]: what it is, grid spacing (0.5°, about 55 km), period used (1979–2002),
+and how it differs from the rain gauges used by Robertson et al. (area averages vs.
+point measurements; the paper's record starts in 1975).
+
+## Stations and grid squares
+
+TODO: Explain how each of the 10 stations was matched to a CPC grid square (the square
+that contains the station), and where the station coordinates came from (cite the source).
+
+```{julia}
+#| label: tbl-stations
+#| tbl-cap: "The 10 stations of Robertson et al. (2004) and the CPC grid square used for each. Longitudes are in degrees East (negative = West)."
+st = CSV.read(joinpath(procdir, "station_cells.csv"), DataFrame)
+DataFrame(
+    "No." => st.id,
+    "Station" => st.name,
+    "Lat (°)" => st.lat,
+    "Lon (°)" => st.lon,
+    "Grid square lat (°)" => st.cell_lat,
+    "Grid square lon (°)" => st.cell_lon .- 360,
+)
+```
+
+![CPC 0.5° grid over Ceará, coloured by mean daily rainfall in Feb–Apr 1979–2002. Black dots are the station locations; red boxes are the grid squares used. Made by `scripts/03_plot_station_map.jl`.](figures/station_map.png){#fig-map width=75%}
+
+## Season and wet-day definition
+
+TODO: Season definition (which days count as Feb–Apr; how many days per year; what you
+do in leap years) and how it compares to the paper.
+
+TODO: The wet-day cutoff. Explain why "> 0 mm" doesn't work for grid-square averages
+(drizzle effect: about 86–95% of days would be "wet"), which cutoff you chose, how
+(scripts/04_choose_cutoff.jl), and that the paper's target frequencies are approximate.
+
+TODO (once 04_choose_cutoff.jl has run): add a table or figure from
+data/processed/cutoffs.csv or figures/cutoff_curves.png.
+
+# Methods {#sec-methods}
+
+::: {.callout-note}
+## Peer review (Mon Nov 23): answer these two questions here, then move the answers into the text
+
+1. **What assumption separates the approaches being compared?**
+   TODO: your answer.
+2. **Which result, if it came out differently, would change the recommendation?**
+   TODO: your answer.
+:::
+
+## Approach 1: independent Markov chains at each station (baseline)
+
+TODO: Each station on its own: today's wet/dry depends only on yesterday's wet/dry at
+that station. What this assumes (stations are unrelated to each other).
+
+## Approach 2: hidden Markov model (HMM)
+
+TODO: Explain in your own words, then define every symbol. The model has two parts:
+
+- Hidden states follow a Markov chain with transition matrix $\Gamma$:
+  $P(S_t = j \mid S_{t-1} = i) = \gamma_{ij}$.
+- Given the state, each station is wet or dry independently:
+  $P(R_t^{(s)} = 1 \mid S_t = k) = p_{ks}$, so
+  $P(\mathbf{R}_t \mid S_t = k) = \prod_{s=1}^{10} p_{ks}^{R_t^{(s)}} (1 - p_{ks})^{1 - R_t^{(s)}}$.
+
+TODO: What this assumes (stations are linked only through the shared weather state).
+
+TODO: How it is fitted: Bayesian, in Turing.jl, with the hidden states summed out by
+the forward algorithm (HiddenMarkovModels.jl) and sampled with NUTS. Priors and why.
+Adapted from the Turing.jl HMM tutorial (cite in the AI/tools statement too).
+
+TODO: Choosing the number of states $K$: cross-validation (leave out whole years) and BIC.
+
+## Approach 3 (if time): non-homogeneous HMM (NHMM)
+
+TODO: Transition probabilities depend on a seasonal large-scale covariate (leading PC)
+through multinomial logistic regression. What this assumes, and what dataset the PCA uses.
+
+## Credibility checks
+
+TODO: Which course methods you use to judge each approach, e.g.:
+
+- MCMC diagnostics (trace plots, $\hat{R}$, effective sample size)
+- Out-of-sample checks on held-out years
+- Simulated vs. observed: wet-day frequency, spatial correlation, persistence
+  (paper's Table 1), dry-spell lengths (paper's Fig. 6)
+- Uncertainty: posterior intervals for the quantities that matter to the decision
+
+# Results {#sec-results}
+
+TODO: Number of states chosen ($K$), with the CV/BIC evidence.
+
+TODO: State maps (rain probability at each station in each state) vs. paper's Fig. 7.
+
+TODO: Transition matrix vs. paper's Table 2.
+
+TODO: Spatial correlation and persistence errors vs. paper's Table 1.
+
+TODO: Dry-spell length distributions vs. paper's Fig. 6.
+
+# Discussion {#sec-discussion}
+
+TODO: Compare the approaches: where do they agree, and where do they disagree? Which
+assumption matters, and how do you know?
+
+TODO: Credibility: what the checks in @sec-methods showed.
+
+TODO: Was the prediction from the proposal right? (A wrong prediction costs no points.)
+
+TODO: Limitations (grid squares vs. gauges, shorter record, approximate wet-day targets, ...).
+
+# Conclusion {#sec-conclusion}
+
+TODO: The answer to the hazard question, and what it means for the decision.
+
+# Reproducibility {.unnumbered}
+
+All code is in the project repository. Follow the README to reproduce every figure and
+number: run the scripts in `scripts/` in order, then render this file with
+`quarto render index.qmd`.
+
+# References {.unnumbered}
+
+::: {#refs}
+:::

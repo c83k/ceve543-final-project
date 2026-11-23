@@ -22,3 +22,10 @@ docs/site/
 # committed for packages, but should be committed for applications that require a static
 # environment.
 Manifest.toml
+
+# Raw downloaded data (CPC netCDF, ~1.4 GB): too big for GitHub; re-download via scripts
+data/raw/
+
+# Quarto render cache
+.quarto/
+index_files/
