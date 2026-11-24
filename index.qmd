@@ -1,5 +1,5 @@
 ---
-title: "Downscaling daily rainfall occurrence over Ceará, Brazil with a hidden Markov model: a reproduction of Robertson et al. (2004)"
+title: "Dry spells in Ceará's rainy season: a hidden Markov model reproduction of Robertson et al. (2004)"
 subtitle: "CEVE 543 Final Project"
 author: "Chan Kim"
 date: last-modified

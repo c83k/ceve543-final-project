@@ -1,0 +1,137 @@
+---
+title: "Dry spells in Ceará's rainy season: a hidden Markov model reproduction of Robertson et al. (2004)"
+author: "Chan Kim · CEVE 543 project checkpoint · November 2026"
+format:
+  pdf:
+    fontsize: 10pt
+    geometry: margin=0.75in
+    include-in-header:
+      text: |
+        \usepackage{titling}
+        \setlength{\droptitle}{-6em}
+    number-sections: false
+    colorlinks: true
+    fig-pos: "H"
+---
+
+<!--
+NOTES TO SELF (not printed):
+- Limit: two pages. Render with:  quarto render checkpoint.qmd   -> checkpoint.pdf
+- Lines starting with TODO: replace with your own words, then delete the TODO.
+- Sections marked DRAFT: written from our working notes; read, correct, and rewrite
+  so you can explain every sentence.
+-->
+
+## 1. Question, decision, and decision-maker
+
+**Question:** During Ceará's February–April rainy season, are dry spells longer in some
+years than in others, and can we tell ahead of time?
+
+**Decision and decision-maker:** a water manager in Ceará deciding, before the season starts,
+whether to save extra water in the reservoirs because the season looks dry. The memo will be
+written for this manager.
+
+**Approach:** reproduce Robertson, Kirshner & Smyth (2004, *J. Climate*), who modelled daily
+rain occurrence at these 10 stations with a hidden Markov model (HMM), using freely
+available gridded data, and compare my results with theirs.
+
+## 2. Data
+
+- **Daily rainfall:** NOAA CPC Unified Gauge-Based Analysis of Daily Precipitation (0.5° grid,
+  about 55 km), Feb–Apr 1979–2002 (the paper used rain gauges, 1975–2002). Each station is
+  represented by the CPC grid square that contains it (all 10 stations fall in different squares).
+- **Wet-day definition:** grid squares are area averages, so ">0 mm" makes 86–95% of days wet.
+  I use a single cutoff of **5.32 mm**, chosen so the average wet-day frequency matches the
+  paper's gauges (about 0.38); per-station frequencies then match within about 0.05, except
+  Guaraciaba do Norte. A second cutoff (e.g. 1 mm) will be tested for sensitivity.
+  Station map and cutoff curves: @fig-map and @fig-cutoff (appendix).
+- **Large-scale covariate (for the NHMM):** ECHAM4.5 general circulation model, 24-member
+  ensemble mean of monthly precipitation forced with observed sea-surface temperatures
+  (IRI Data Library), 80°W–0°, 21°S–7°N, 1979–2002. Its Feb–Apr rain over the station squares
+  correlates with observed CPC rain at **r = 0.81** (1979–2002; @fig-domain, @fig-echam-cpc).
+
+## 3. Methods
+
+1. **Baseline:** an independent two-state (wet/dry) Markov chain at each station.
+   *Assumption:* stations are unrelated to each other.
+2. **HMM:** a small number of hidden "weather states" follow a Markov chain; given the state,
+   each station is wet with its own probability, independently of the other stations.
+   *Assumption:* stations are linked only through the shared daily weather state.
+   Fitted in a Bayesian way with **Turing.jl**, with the hidden states summed out by the forward
+   algorithm (**HiddenMarkovModels.jl**) and sampled with NUTS. Number of states K chosen by
+   cross-validation (leaving out whole seasons) and BIC (the paper chose K = 4).
+3. **NHMM (if time):** the transition probabilities depend on the leading principal component
+   (PC) of ECHAM4.5 Feb–Apr rainfall. *Assumption:* transition odds shift from year to year with
+   the large-scale signal, rather than staying the same every year.
+
+**Credibility checks:** MCMC diagnostics (trace plots, $\hat{R}$); held-out seasons; simulated vs.
+observed wet-day frequency, spatial correlation, persistence and dry-spell lengths, compared
+with the paper's Tables 1–2 and Figs. 6–7; posterior uncertainty in the dry-spell results.
+
+## 4. Proof of concept
+
+- Installed Turing.jl and HiddenMarkovModels.jl in a project environment (`Project.toml`) and
+  ran the Turing.jl HMM tutorial end to end on my laptop, including the efficient version
+  (forward algorithm + NUTS) that I will adapt. Two package-version problems had to be fixed
+  (pinning OrderedCollections to 1.x; changing how sampled states are extracted for plotting).
+- Built the data pipeline (`scripts/01`–`05`): downloaded CPC (1.4 GB) and ECHAM4.5, extracted
+  the 10 stations (2,160 days × 10 stations, no missing values), produced the wet/dry table,
+  and made a station/grid map and ECHAM check figures.
+
+## 5. Plan to Dec 4
+
+Remaining steps, in order:
+
+1. Fit the HMM to my 10 stations and choose the number of states.
+2. Fit the baseline (independent Markov chains) and compare it with the HMM.
+3. Compare my results with the paper's.
+4. Build the covariate (PCA of ECHAM4.5) and fit the NHMM, if time allows.
+   (If not, the question narrows to how long dry spells last, answered with steps 1–3.)
+5. Write the paper, memo, README, and AI use statement.
+
+**Step I am least sure I can finish:** the NHMM (step 4), because I don't yet know exactly
+what steps it will involve.
+
+## 6. Questions for help
+
+My main concern is getting the models to run, so my questions are light:
+
+- What are the main steps to build the NHMM in Turing, and is there an example I can follow?
+- If for some reason I can't get the NHMM running, will the HMM and the independent Markov
+  chains alone be enough content for the project?
+
+## 7. AI use statement (draft)
+
+**How I used AI.** I used Claude (an AI assistant, through Claude Code in VS Code) heavily.
+It explained concepts I was new to (hidden Markov models, PCA, Julia), diagnosed and fixed
+package and code errors when running the Turing.jl tutorial, wrote most of my data scripts
+(downloading CPC, extracting the stations, choosing the wet-day cutoff, checking the ECHAM4.5
+data), set up the Quarto files, helped me find and download the ECHAM4.5 data, and drafted
+much of this checkpoint, including this statement.
+
+**What I did.** I chose the project with the professor, chose the question and decision-maker
+from options we discussed, ran every script on my own machine, reported errors and looked at
+every output and figure, and made the decisions (data source, wet-day cutoff, how to average
+ECHAM). I checked the AI's work by running it, checking that figures make physical sense
+(e.g., the Feb–Apr rainfall peak, known drought years), and comparing numbers with the paper.
+
+**Why I think this is appropriate.** To me, "appropriate" means the AI helps me understand and
+build the project, but does not hand me a finished one: I must be able to explain and defend
+every choice myself, and I must be open about what the AI did. Right now the AI has written
+more of the code than I could have written alone, so my remaining work is to make sure I
+understand all of it before the defense. For the paper, I will decide the points, analysis and
+conclusions; the AI will help me write them and check that my reasoning holds up.
+
+\newpage
+
+## Appendix: supporting figures
+
+![CPC 0.5° grid over Ceará, coloured by mean Feb–Apr daily rain (1979–2002). Dots: the 10 stations (numbered as in the paper's Fig. 1); red boxes: the CPC square used for each.](figures/station_map.png){#fig-map width=50%}
+
+![Fraction of wet days at each station as the wet-day cutoff increases. Grey band: approximate range at the paper's gauges; dashed line: the chosen common cutoff (5.32 mm).](figures/cutoff_curves.png){#fig-cutoff width=80%}
+
+\newpage
+
+![Left: the ECHAM4.5 area with its 2.8° (about 300 km) squares, the box requested from IRI (dashed), and the squares containing stations (red). Right: zoom on Ceará comparing ECHAM squares with the CPC squares used (orange).](figures/echam_domain_map.png){#fig-domain width=100%}
+
+![Feb–Apr rain each year, 1979–2002: ECHAM4.5 (average of the squares containing stations) vs. CPC observations (average of the 10 stations). Left: standardized anomalies; right: one dot per year (r = 0.81).](figures/echam_vs_cpc_fma.png){#fig-echam-cpc width=100%}
