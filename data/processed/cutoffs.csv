@@ -1,0 +1,11 @@
+station,paper_target,common_cutoff_mm,common_fraction,perstation_cutoff_mm,perstation_fraction
+Acopiara,0.3,5.32,0.343,6.38,0.3
+Aracoiaba,0.4,5.32,0.442,6.11,0.4
+Barbalha,0.35,5.32,0.354,5.45,0.35
+BoaViagem,0.3,5.32,0.284,4.96,0.3
+Camocim,0.45,5.32,0.439,5.07,0.45
+CamposSales,0.3,5.32,0.306,5.47,0.299
+Caninde,0.35,5.32,0.357,5.45,0.35
+Crateus,0.3,5.32,0.312,5.53,0.3
+GuaraciabaDoNorte,0.5,5.32,0.401,3.69,0.5
+Ibiapina,0.5,5.32,0.511,5.52,0.5

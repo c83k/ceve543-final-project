@@ -24,7 +24,9 @@ docs/site/
 Manifest.toml
 
 # Raw downloaded data (CPC netCDF, ~1.4 GB): too big for GitHub; re-download via scripts
-data/raw/
+data/raw/*
+# Keep the small ECHAM file (~0.9 MB): its source (IRI Data Library) is shutting down
+!data/raw/echam45_prcp_monthly.nc
 
 # Quarto render cache
 .quarto/

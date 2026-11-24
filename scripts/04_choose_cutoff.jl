@@ -18,6 +18,20 @@
 #         data/processed/ceara_wet_common.csv     (one cutoff for all stations)
 #         data/processed/ceara_wet_perstation.csv (one cutoff per station)
 #         figures/cutoff_curves.png
+#
+# DECISION (Nov 23): main analysis uses the common cutoff (Option A), 5.32 mm.
+#   At that cutoff, per-station wet-day fractions match the paper's within ~0.05,
+#   except Guaraciaba do Norte (CPC 0.40 vs. paper ~0.50; likely highland gauge
+#   vs. grid-square average).
+#
+# TODO (later): SENSITIVITY TEST, after the full analysis works with 5.32 mm:
+#   1. Make a second wet/dry table with another cutoff (e.g. 1 mm).
+#   2. Rerun every step after this one with it (HMM fit, choice of K, state maps,
+#      dry-spell lengths, ...).
+#   3. Compare the key results between the two cutoffs and report in the paper
+#      (index.qmd, "Season and wet-day definition" and Discussion) whether they changed.
+#   Also still TODO: check the paper_target values below against the paper's
+#   Fig. 1 / Fig. 2 before relying on 5.32 mm.
 
 using CSV, DataFrames, Statistics, StatsPlots, Printf   # StatsPlots includes all of Plots
 
@@ -83,12 +97,22 @@ end
 # ---------------------------------------------------------------------------
 mean_frac(c) = mean(wetfrac(df[!, s], c) for s in stations)
 
-lo, hi = 0.0, 50.0
-for _ in 1:60
-    mid = (lo + hi) / 2
-    mean_frac(mid) > target_mean ? (lo = mid) : (hi = mid)
+# Inside a function so lo/hi are plain local variables. (A top-level loop that
+# assigns to global lo/hi fails with "UndefVarError: lo not defined in local
+# scope" when the file is run as a script.)
+function find_common_cutoff(target)
+    lo, hi = 0.0, 50.0                  # search between 0 and 50 mm
+    for _ in 1:60
+        mid = (lo + hi) / 2
+        if mean_frac(mid) > target      # still too many wet days -> cutoff must be higher
+            lo = mid
+        else                            # too few wet days -> cutoff must be lower
+            hi = mid
+        end
+    end
+    return (lo + hi) / 2
 end
-common_cutoff = round((lo + hi) / 2, digits=2)
+common_cutoff = round(find_common_cutoff(target_mean), digits=2)
 
 println("\nOption A: one cutoff for all stations")
 @printf("  Cutoff = %.2f mm  →  average wet-day fraction = %.2f (paper ≈ %.2f)\n",

@@ -102,6 +102,11 @@ TODO: The wet-day cutoff. Explain why "> 0 mm" doesn't work for grid-square aver
 TODO (once 04_choose_cutoff.jl has run): add a table or figure from
 data/processed/cutoffs.csv or figures/cutoff_curves.png.
 
+TODO (LATER, after the full analysis works): sensitivity test. Rerun the analysis
+with a second cutoff (e.g. 1 mm) instead of 5.32 mm and report here and in
+@sec-discussion whether the key results (K, state maps, dry spells) change.
+See the TODO at the top of scripts/04_choose_cutoff.jl.
+
 # Methods {#sec-methods}
 
 ::: {.callout-note}
@@ -169,6 +174,12 @@ TODO: Compare the approaches: where do they agree, and where do they disagree? W
 assumption matters, and how do you know?
 
 TODO: Credibility: what the checks in @sec-methods showed.
+
+TODO: Sensitivity to the wet-day cutoff (5.32 mm vs. the second cutoff): did the
+conclusions change?
+
+TODO: Covariate checks (leading PC vs. local 3-square average; PCA area): see
+LATER_CHECKS.md.
 
 TODO: Was the prediction from the proposal right? (A wrong prediction costs no points.)
 
