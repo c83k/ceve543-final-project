@@ -28,6 +28,7 @@ project_packages = [
     "FlexiChains",         # the chain object that sample() returns
     "FillArrays",          # memory-light arrays, e.g. Fill(x, n)
     "LogExpFunctions",     # numerically safe log/exp helpers (softmax, logsumexp)
+    "MCMCDiagnosticTools", # convergence checks: R-hat and effective sample size (ess_rhat)
     # Data
     "NCDatasets",          # read the CPC NetCDF (.nc) files
     "CSV",                 # read/write .csv files
@@ -65,6 +66,7 @@ using LinearAlgebra    # identity matrix I, etc.
 using Dates            # Date, Day
 using Printf           # @printf for formatted printing
 using Downloads        # downloading files
+using Serialization    # save/load Julia objects to disk (serialize / deserialize)
 
 # Installed above
 using Turing
@@ -73,6 +75,7 @@ using HiddenMarkovModels
 using FlexiChains
 using FillArrays
 using LogExpFunctions
+using MCMCDiagnosticTools
 using NCDatasets
 using CSV
 using DataFrames
