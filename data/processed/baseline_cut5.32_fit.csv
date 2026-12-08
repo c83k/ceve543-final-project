@@ -1,0 +1,2 @@
+model,cutoff_mm,logL,n_params,bic
+independent Markov chains,5.32,-12303.252716518924,30,24836.841338058195
