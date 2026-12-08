@@ -1,0 +1,19 @@
+model,statistic,observed,sim_mean,sim_q05,sim_q95
+baseline,correlation: mean abs. error (45 pairs),,0.394,,
+baseline,correlation: share of pairs inside 90% range,,0.0,,
+baseline,persistence: mean abs. error (10 stations),,0.001,,
+baseline,persistence: share of stations inside 90% range,,1.0,,
+baseline,wet-day frequency: mean abs. error,,0.001,,
+baseline,mean dry-spell length (days),4.329,4.329,4.177,4.477
+baseline,"longest dry spell per season, avg. over stations (days)",15.575,13.018,12.441,13.584
+baseline,share of days with all 10 stations dry,0.22,0.009,0.006,0.014
+baseline,share of days with all 10 stations wet,0.049,0.0,0.0,0.0
+HMM,correlation: mean abs. error (45 pairs),,0.03,,
+HMM,correlation: share of pairs inside 90% range,,0.822,,
+HMM,persistence: mean abs. error (10 stations),,0.056,,
+HMM,persistence: share of stations inside 90% range,,0.2,,
+HMM,wet-day frequency: mean abs. error,,0.002,,
+HMM,mean dry-spell length (days),4.329,3.793,3.422,4.192
+HMM,"longest dry spell per season, avg. over stations (days)",15.575,13.914,12.421,15.671
+HMM,share of days with all 10 stations dry,0.22,0.207,0.175,0.241
+HMM,share of days with all 10 stations wet,0.049,0.034,0.025,0.044
