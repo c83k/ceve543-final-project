@@ -83,7 +83,10 @@ end
     P = reshape(p, K, S)                          # P[k, s] = P(wet at station s | state k)
 
     # In state k, the 10 stations are independent coin flips with probabilities P[k, :]
-    dists = [product_distribution(Bernoulli.(P[k, :])) for k in 1:K]
+    # check_args = false: during warmup NUTS can round a probability to exactly 1.0, which
+    # trips Distributions' 0 ≤ p ≤ 1 check and crashes the run. Without the check, that step
+    # just gets likelihood 0 and NUTS rejects it. (The model itself is unchanged.)
+    dists = [product_distribution(Bernoulli.(P[k, :]; check_args = false)) for k in 1:K]
     hmm = HMM(init, trans, dists)
 
     # Forward algorithm: log-likelihood of all 24 seasons, hidden states summed out
