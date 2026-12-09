@@ -1,0 +1,3 @@
+fold,max_rhat,min_ess,minutes
+"A (fit odd seasons, predict even)",1.0454732702023526,115.44410330749531,17.28289999961853
+"B (fit even seasons, predict odd)",1.0497942859259939,106.74865352641797,30.03628333012263

@@ -242,7 +242,8 @@ for k in 1:K
              xticks=floor(minimum(lon)):1:ceil(maximum(lon)),
              xlims=(minimum(lon) - 0.6, maximum(lon) + 0.6),
              ylims=(minimum(lat) - 0.6, maximum(lat) + 0.6),
-             xlabel="Lon (°)", ylabel=(k == 1 ? "Lat (°)" : ""))
+             xlabel="Lon (°)", ylabel=(k == 1 ? "Lat (°)" : ""),
+             left_margin=(k == 1 ? 6Plots.mm : 0Plots.mm))   # room for "Lat (°)" (was cut off)
 end
 savefig(plt_maps, joinpath(figdir, "hmm_$(tag)_state_maps.png"))
 
