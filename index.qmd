@@ -4,16 +4,14 @@ subtitle: "CEVE 543 Final Project"
 author: "Chan Kim"
 date: last-modified
 bibliography: references.bib
-engine: julia
-execute:
-  echo: false      # hide code in the paper; the code lives in scripts/ and below
-  warning: false
 format:
   pdf:
     toc: false
     number-sections: true
     colorlinks: true
-    fig-pos: "H"
+    fig-pos: "H"    # keep figures where they are written (floating ones made long tables overflow the page)
+    fontsize: 10pt
+    geometry: margin=0.75in
   html:
     toc: true
     number-sections: true
@@ -22,178 +20,522 @@ format:
 
 <!--
 HOW THIS FILE WORKS
-- Slow work (download, extraction, fitting the HMMs) happens in scripts/,
+- Slow work (download, extraction, fitting the models) happens in scripts/,
   which save results to data/processed/ and figures/.
-- This file only READS those saved results, so it renders quickly.
+- This file runs no code: it only shows the saved figures, and every number in the text
+  and tables was copied from a file in data/processed/ (named in the caption or a comment
+  next to it), printed by the script that made it. So it renders in seconds.
 - Render: in a terminal at the repo root, run   quarto render index.qmd
   (or click "Preview" in VS Code). Output: index.pdf and index.html.
-- Limit: 10 pages, excluding references.
-- Lines starting with TODO are notes to yourself. Delete them before submitting.
+- Limit: 10 pages, excluding references. Same layout as the checkpoint (10 pt, 0.75 in margins).
+- DRAFT (Dec 8): Results, Methods, Discussion and Conclusion were drafted with Claude from
+  the script outputs. Chan: read every sentence, change anything you would not say, and
+  check the hidden "CHAN:" notes (they do not print).
 -->
-
-```{julia}
-#| output: false
-# Use this project's package environment. Only light packages here,
-# so rendering stays fast (no Turing).
-using Pkg
-proj_dir = dirname(@__FILE__)   # same pattern as the course labs
-Pkg.activate(proj_dir)
-using CSV, DataFrames, Printf, Statistics
-
-procdir = joinpath(proj_dir, "data", "processed")
-figdir  = joinpath(proj_dir, "figures")
-```
 
 # Introduction {#sec-intro}
 
-TODO: The hazard question, in one or two sentences (e.g., how long are the dry spells
-within the Feb–Apr rainy season in Ceará, and how predictable are they from year to year?).
+Ceará, in semi-arid northeast Brazil, gets most of its rain in a short season from
+February to April. Within that season, rain does not fall evenly: runs of dry days (dry
+spells) can last for weeks, even in a year with near-normal total rain. Long dry spells
+hurt rain-fed crops and reduce the water flowing into the reservoirs that supply the
+state's towns and farms. This project asks: **during Ceará's February–April rainy season,
+are dry spells longer in some years than in others, and can we tell ahead of time?**
 
-TODO: The decision it informs and who makes it (e.g., a Ceará water-resources manager
-planning reservoir releases for the season). This must match the decision-maker in
-your proposal and memo.
+The answer matters to a water manager in Ceará who must decide, before the season starts,
+whether to save extra water in the reservoirs because the season looks dry. Saving water
+when it is not needed costs water users now; not saving it when a long dry spell comes can
+leave reservoirs short later. To make that decision, the manager needs to know how long
+dry spells tend to be, how much they vary from year to year, and how far a model of daily
+rain can be trusted to describe them.
 
-TODO: What Robertson et al. [-@robertson2004] did, in two or three sentences, and what
-this project adds (reproducing it with a different, freely available dataset;
-comparing approaches that differ in a key assumption).
+Robertson et al. [-@robertson2004] studied this problem at 10 rain gauges in Ceará
+(1975–2002). They described daily rain occurrence (wet or dry) at all 10 stations at once
+with a hidden Markov model (HMM): a few unobserved "weather states" (for example, "dry
+everywhere" or "wet everywhere") that change from day to day, each with its own chance of
+rain at each station. They found that four states reproduce the observed patterns well,
+and that letting the daily state changes depend on a seasonal climate-model forecast
+(a non-homogeneous HMM) carries some of the year-to-year signal down to daily rain.
 
-TODO: Quote the prediction from your proposal here (word for word). You will say
-whether it held in @sec-discussion.
+This project reproduces their approach with a different, freely available dataset (NOAA's
+gridded CPC daily rainfall, 1979–2002) and compares three models. Each step changes one
+key assumption. The first comparison asks whether the 10 stations rain independently of
+each other (a separate Markov chain at each station) or are linked by shared weather
+states (the HMM). The second asks whether the weather states change with the same odds
+every year (the HMM) or with odds that shift with a seasonal climate-model forecast (the
+non-homogeneous HMM, NHMM). The second comparison is the one that answers "can we tell
+ahead of time?". All models are fitted in a Bayesian way. Each is judged by how well its
+simulated rainfall reproduces the observed statistics, including dry-spell lengths, and
+the NHMM is also judged on years it was not fitted to.
 
 # Data {#sec-data}
 
 ## Daily rainfall
 
-TODO: Describe the CPC Unified Gauge-Based Analysis of Daily Precipitation
-[@chen2008]: what it is, grid spacing (0.5°, about 55 km), period used (1979–2002),
-and how it differs from the rain gauges used by Robertson et al. (area averages vs.
-point measurements; the paper's record starts in 1975).
+Daily rainfall comes from NOAA's CPC Unified Gauge-Based Analysis of Daily Precipitation
+[@chen2008]. CPC collects daily reports from rain gauges and spreads them onto a regular
+grid of 0.5° squares (about 55 km on a side), so each value is an estimate of the
+**average** rain over a square, not the rain at one point. The record starts in 1979; this
+project uses 1979–2002, the part that overlaps the period studied by Robertson et al.
+[-@robertson2004], who used the gauges themselves for 1975–2002. There were no missing
+values for the squares and days used here.
 
 ## Stations and grid squares
 
-TODO: Explain how each of the 10 stations was matched to a CPC grid square (the square
-that contains the station), and where the station coordinates came from (cite the source).
+Each of the paper's 10 stations is represented by the CPC square that contains it
+(@fig-map). Station coordinates are approximate town centres, numbered as in the paper's
+Fig. 1; they and the grid squares used are listed in `data/processed/station_cells.csv`.
+All 10 stations fall in different squares, so the 10 "stations" in this project are 10
+different grid squares.
 
-```{julia}
-#| label: tbl-stations
-#| tbl-cap: "The 10 stations of Robertson et al. (2004) and the CPC grid square used for each. Longitudes are in degrees East (negative = West)."
-st = CSV.read(joinpath(procdir, "station_cells.csv"), DataFrame)
-DataFrame(
-    "No." => st.id,
-    "Station" => st.name,
-    "Lat (°)" => st.lat,
-    "Lon (°)" => st.lon,
-    "Grid square lat (°)" => st.cell_lat,
-    "Grid square lon (°)" => st.cell_lon .- 360,
-)
-```
+<!-- CHAN: if you remember where the town coordinates came from (e.g., Google Maps or a
+gazetteer), name it in the sentence above. -->
 
-![CPC 0.5° grid over Ceará, coloured by mean daily rainfall in Feb–Apr 1979–2002. Black dots are the station locations; red boxes are the grid squares used. Made by `scripts/03_plot_station_map.jl`.](figures/station_map.png){#fig-map width=75%}
+![CPC 0.5° grid over Ceará, coloured by mean daily rainfall in Feb–Apr 1979–2002. Black dots: the stations, numbered as in the paper (1 Acopiara, 2 Aracoiaba, 3 Barbalha, 4 Boa Viagem, 5 Camocim, 6 Campos Sales, 7 Canindé, 8 Crateús, 9 Guaraciaba do Norte, 10 Ibiapina); red boxes: the grid squares used. Made by `scripts/03_plot_station_map.jl`.](figures/station_map.png){#fig-map width=45%}
 
 ## Season and wet-day definition
 
-TODO: Season definition (which days count as Feb–Apr; how many days per year; what you
-do in leap years) and how it compares to the paper.
+As in the paper, each year's season is the 90 days starting on 1 February (1 February
+to 1 May, or to 30 April in leap years). This gives 24 seasons × 90 days = 2,160 days at
+each of the 10 stations.
 
-TODO: The wet-day cutoff. Explain why "> 0 mm" doesn't work for grid-square averages
-(drizzle effect: about 86–95% of days would be "wet"), which cutoff you chose, how
-(scripts/04_choose_cutoff.jl), and that the paper's target frequencies are approximate.
+Each day at each station is then labelled wet (1) or dry (0). The paper calls a day wet if
+the gauge recorded any rain (> 0 mm). That rule does not work for grid squares: because
+each value averages rain over a large area, a light shower anywhere in the square makes
+the whole square "wet", and 86–95% of days would count as wet, against roughly 30–50% at
+the paper's gauges. Instead, I use one cutoff for all stations, **5.32 mm**: a day is wet
+if the square's rain is above 5.32 mm. This cutoff was chosen so that the average wet-day
+fraction over the 10 squares matches the paper's gauges (@fig-cutoff). With it, each
+station's wet-day fraction is within about 0.05 of the paper's, except Guaraciaba do
+Norte (0.40 here vs. about 0.50 in the paper), probably because a gauge in the highlands
+gets more rain days than the average over its square. The paper's fractions were read by
+eye from its Figs. 1–2, so the targets themselves are approximate.
 
-TODO (once 04_choose_cutoff.jl has run): add a table or figure from
-data/processed/cutoffs.csv or figures/cutoff_curves.png.
+![Fraction of wet days at each station as the wet-day cutoff increases. Grey band: approximate range at the paper's gauges; dashed line: the chosen common cutoff (5.32 mm). Made by `scripts/04_choose_cutoff.jl`.](figures/cutoff_curves.png){#fig-cutoff width=50%}
 
-TODO (LATER, after the full analysis works): sensitivity test. Rerun the analysis
-with a second cutoff (e.g. 1 mm) instead of 5.32 mm and report here and in
-@sec-discussion whether the key results (K, state maps, dry spells) change.
-See the TODO at the top of scripts/04_choose_cutoff.jl.
+The cutoff is a choice, and a different one (e.g., 1 mm) would change which days count
+as wet. I did not have time to repeat the analysis with a second cutoff; this is listed
+as a limitation in @sec-discussion.
+
+## Seasonal climate-model rainfall (covariate for the NHMM) {#sec-echam}
+
+The NHMM needs one number per season that describes the large-scale climate. I use
+rainfall from the ECHAM4.5 atmospheric general circulation model (GCM), from the IRI Data
+Library: monthly rain from 24 model runs driven by observed sea-surface temperatures
+(SSTs), averaged over the 24 runs. Averaging cancels most of the model's random weather
+and keeps the part driven by the ocean, which is the part that can be predicted a season
+ahead. For season $y$, the covariate $x_y$ is ECHAM4.5's February–April mean rain over the
+three model grid squares (2.8°, about 300 km) that contain stations, standardized so that
+$x = 0$ is an average year, $x = -1$ is one standard deviation drier, and $x = +1$ one
+standard deviation wetter. It follows the observed CPC February–April rain at the 10
+stations closely (correlation 0.81 over 1979–2002; `figures/echam_vs_cpc_fma.png`, made by
+`scripts/05_check_echam.jl`). The driest-looking year is 1983 ($x = -2.19$) and the
+wettest-looking is 1985 ($x = +2.08$).
+
+Two differences from the paper matter here. First, Robertson et al. combined GCM rainfall
+over a larger area into a covariate by canonical correlation analysis; I use this
+simpler local average (a principal-component version was planned but not done; see
+@sec-discussion). Second, the model runs use the SSTs that actually happened, so $x_y$ is
+the forecast one would get with a perfect SST forecast: a **best case**. A real forecast
+made in January would be less accurate.
 
 # Methods {#sec-methods}
 
-::: {.callout-note}
-## Peer review (Mon Nov 23): answer these two questions here, then move the answers into the text
+Notation: $R^{(s)}_{y,t} = 1$ if station $s$ is wet on day $t$ of season $y$, and 0 if
+dry ($s = 1,\dots,10$; $t = 1,\dots,90$; $y = 1,\dots,24$). Each season is treated as its
+own sequence: 1 May of one year is never linked to 1 February of the next.
 
-1. **What assumption separates the approaches being compared?**
-   TODO: your answer.
-2. **Which result, if it came out differently, would change the recommendation?**
-   TODO: your answer.
-:::
+The three approaches differ in one assumption at a time. **Baseline vs. HMM:** are the
+stations unrelated to each other, or linked through a shared daily weather state? **HMM
+vs. NHMM:** do the weather states switch with the same odds every year, or with odds that
+shift with the seasonal climate signal $x_y$? The result that would change my
+recommendation to the water manager is the out-of-sample test in @sec-cv: if the NHMM
+could not predict years it had not seen, the forecast would not be worth acting on, and
+the manager should plan with the same dry-spell risk every year (the HMM's answer).
 
 ## Approach 1: independent Markov chains at each station (baseline)
 
-TODO: Each station on its own: today's wet/dry depends only on yesterday's wet/dry at
-that station. What this assumes (stations are unrelated to each other).
+At each station, today's wet/dry depends only on yesterday's wet/dry **at that station**:
+$P(R^{(s)}_{y,t} = 1 \mid R^{(s)}_{y,t-1} = 0) = p^{(s)}_{01}$ and
+$P(R^{(s)}_{y,t} = 1 \mid R^{(s)}_{y,t-1} = 1) = p^{(s)}_{11}$, plus a probability
+$p^{(s)}_{\text{first}}$ of rain on 1 February. That is 3 probabilities × 10 stations = 30
+parameters. Each has a flat Beta(1, 1) prior, so its posterior is
+Beta(1 + number of wet outcomes, 1 + number of dry outcomes), found by counting
+transitions within seasons (no sampling needed). **Assumption:** the stations know
+nothing about each other, so a day that is dry at all 10 stations happens only by chance.
+This is the baseline that Robertson et al. also compared their HMM with.
 
-## Approach 2: hidden Markov model (HMM)
+## Approach 2: hidden Markov model (HMM) {#sec-hmm}
 
-TODO: Explain in your own words, then define every symbol. The model has two parts:
+Each day the region is in one of $K$ hidden weather states $S_{y,t} \in \{1,\dots,K\}$.
+The states form a Markov chain: a season starts in state $k$ with probability $\pi_k$,
+and tomorrow's state depends only on today's,
+$P(S_{y,t} = j \mid S_{y,t-1} = i) = \gamma_{ij}$ (the transition matrix $\Gamma$). Given
+the state, each station is wet with its own probability $p_{ks}$, independently of the
+other stations:
+$$
+P(\mathbf{R}_{y,t} \mid S_{y,t} = k) = \prod_{s=1}^{10} p_{ks}^{R^{(s)}_{y,t}} \left(1 - p_{ks}\right)^{1 - R^{(s)}_{y,t}} .
+$$
+**Assumption:** stations are linked only through the shared state. For example, in a
+"dry everywhere" state every station has a small chance of rain, so most stations are
+dry on the same days, which produces the correlation between stations. Persistence (wet
+days following wet days) also comes only through the state: given the state, today's
+wet/dry at a station does not depend on yesterday's.
 
-- Hidden states follow a Markov chain with transition matrix $\Gamma$:
-  $P(S_t = j \mid S_{t-1} = i) = \gamma_{ij}$.
-- Given the state, each station is wet or dry independently:
-  $P(R_t^{(s)} = 1 \mid S_t = k) = p_{ks}$, so
-  $P(\mathbf{R}_t \mid S_t = k) = \prod_{s=1}^{10} p_{ks}^{R_t^{(s)}} (1 - p_{ks})^{1 - R_t^{(s)}}$.
+**Fitting.** Priors are flat: $\boldsymbol{\pi}$ and each row of $\Gamma$ ~ Dirichlet(1,
+…, 1), and each $p_{ks}$ ~ Beta(1, 1). For $K = 4$ there are 3 + 12 + 40 = 55 parameters.
+The model is fitted in Turing.jl, adapted from the Turing.jl HMM tutorial: the tutorial's
+normal emissions were replaced with the product of 10 Bernoulli (wet/dry) terms above,
+its single series with 24 separate seasons, and its fixed initial probabilities with
+learned ones. The hidden states are never sampled. Instead, the forward algorithm (from
+HiddenMarkovModels.jl) adds up the probability of the observed data over every possible
+state sequence, one day at a time, and the No-U-Turn Sampler (NUTS) samples only the
+parameters (2 chains × 1,000 draws). Because the state numbers are arbitrary (the
+"label-switching" problem), the states in every draw are sorted from driest to wettest
+by their average $p_{ks}$, so state 1 is always the driest.
 
-TODO: What this assumes (stations are linked only through the shared weather state).
+**Number of states.** I fitted $K$ = 3, 4 and 5 and compared them with the Bayesian
+information criterion, $\text{BIC} = -2\log L + p \ln n$, where $\log L$ is the
+log-likelihood at the posterior-mean parameters, $p$ the number of parameters and
+$n = 2{,}160$ days. Lower is better; the $p \ln n$ term charges each extra parameter
+$\ln 2160 = 7.7$ points.
 
-TODO: How it is fitted: Bayesian, in Turing.jl, with the hidden states summed out by
-the forward algorithm (HiddenMarkovModels.jl) and sampled with NUTS. Priors and why.
-Adapted from the Turing.jl HMM tutorial (cite in the AI/tools statement too).
+## Approach 3: non-homogeneous HMM (NHMM) {#sec-nhmm}
 
-TODO: Choosing the number of states $K$: cross-validation (leave out whole years) and BIC.
+The NHMM is the HMM with one change: each season gets its own transition matrix, set by
+that season's covariate $x_y$ through a multinomial logistic ("softmax") regression, as
+in Robertson et al.'s Eq. 4:
+$$
+\gamma_{ij}(x_y) = \frac{\exp(a_{ij} + b_{ij}\,x_y)}{\sum_{m=1}^{K} \exp(a_{im} + b_{im}\,x_y)}, \qquad a_{iK} = b_{iK} = 0 .
+$$
+Here $a_{ij}$ sets the odds of moving from state $i$ to $j$ in an average year, and
+$b_{ij}$ says how much a wetter- or drier-looking year shifts those odds. One column per
+row is fixed at zero because adding the same number to every term in a row changes
+nothing. If every $b_{ij} = 0$, the NHMM is exactly the HMM. The emissions $p_{ks}$ and
+$\boldsymbol{\pi}$ are as in the HMM. Priors: $a_{ij}$ ~ Normal(0, 3), wide enough to
+allow staying probabilities near 0.99, and $b_{ij}$ ~ Normal(0, 1), which allows a
+strong effect without assuming one. With $K = 4$ there are 67 parameters. Fitting is as
+for the HMM, with 2 chains × 2,000 draws. **Assumption:** the climate signal changes how
+often the weather visits each state and how long it stays, but not what the states look
+like.
 
-## Approach 3 (if time): non-homogeneous HMM (NHMM)
+## Credibility checks {#sec-checks}
 
-TODO: Transition probabilities depend on a seasonal large-scale covariate (leading PC)
-through multinomial logistic regression. What this assumes, and what dataset the PCA uses.
-
-## Credibility checks
-
-TODO: Which course methods you use to judge each approach, e.g.:
-
-- MCMC diagnostics (trace plots, $\hat{R}$, effective sample size)
-- Out-of-sample checks on held-out years
-- Simulated vs. observed: wet-day frequency, spatial correlation, persistence
-  (paper's Table 1), dry-spell lengths (paper's Fig. 6)
-- Uncertainty: posterior intervals for the quantities that matter to the decision
+1. **MCMC diagnostics.** Trace plots, and for every reported quantity the split
+   $\hat{R}$ (want < 1.01; values above that mean the chains disagree) and the effective
+   sample size (ESS, want > 100).
+2. **Simulated vs. observed statistics** (posterior predictive checks, as in the paper's
+   Table 1 and Fig. 6). For each model I simulated 500 sets of 24 seasons, each from a
+   random posterior draw, and computed the same statistics as for the observations:
+   wet-day frequency and persistence, $P(\text{wet today} \mid \text{wet yesterday})$,
+   at each station; the correlation of daily wet/dry for all 45 station pairs; the share
+   of days with all 10 stations dry; and dry-spell lengths. A model reproduces a
+   statistic if the observed value lies inside the 90% range of the simulations.
+3. **Out-of-sample test of the NHMM** (two-fold cross-validation). The NHMM was fitted
+   on the 12 odd-numbered seasons (1979, 1981, …) and used to predict the 12 even ones,
+   then the other way round, so every year is predicted by a model that never saw it.
+   The covariate was standardized with the training years only. Two statistics were
+   predicted for each season: the longest dry spell (averaged over the 10 stations) and
+   the share of days with all 10 stations dry. Scores: the correlation between predicted
+   and observed values across years, and the skill score
+   $1 - \text{MSE}_\text{method}/\text{MSE}_\text{clim}$, where "clim" (climatology)
+   predicts the training years' average every year (0 = no better than the average,
+   1 = perfect). I also scored a bias-corrected NHMM (minus its average error on the
+   training years) and a simple benchmark: a straight line fitted to the training years
+   between each statistic and the ECHAM rain.
+4. **Decision quantity with uncertainty.** The chance that the longest dry spell of the
+   season at a station reaches at least 10, 15 or 20 days, averaged over the 10 stations
+   ("a typical station"). It was computed from the NHMM in a dry-looking ($x = -1$),
+   average ($x = 0$) and wet-looking ($x = +1$) year, and from the HMM (one answer for
+   every year), using 200 posterior draws × 50 simulated seasons each, with 90%
+   posterior intervals. These are compared with the observed share of station-seasons in
+   the driest-looking and wettest-looking thirds of years (8 seasons each, ranked by $x_y$;
+   their average $x$ is −1.1 and +1.0).
 
 # Results {#sec-results}
 
-TODO: Number of states chosen ($K$), with the CV/BIC evidence.
+## Number of states {#sec-K}
 
-TODO: State maps (rain probability at each station in each state) vs. paper's Fig. 7.
+<!-- Numbers for the BIC table: hmm_K{3,4,5}_cut5.32_fit.csv, baseline_cut5.32_fit.csv,
+nhmm_K4_cut5.32_fit.csv (scripts 06, 07, 09). -->
 
-TODO: Transition matrix vs. paper's Table 2.
+::: {#tbl-bic}
 
-TODO: Spatial correlation and persistence errors vs. paper's Table 1.
+| Model | Parameters | $\log L$ | BIC |
+|:------------------------------|---:|---------:|-------:|
+| Baseline (independent chains) | 30 | −12,303 | 24,837 |
+| HMM, $K = 3$                  | 38 | −10,310 | 20,912 |
+| HMM, $K = 4$                  | 55 | −10,090 | 20,603 |
+| HMM, $K = 5$                  | 74 |  −9,993 | 20,554 |
+| NHMM, $K = 4$                 | 67 | −10,053 | 20,621 |
 
-TODO: Dry-spell length distributions vs. paper's Fig. 6.
+Log-likelihood and BIC (lower is better) for each model fitted to the 2,160 days × 10 stations.
+
+:::
+
+Every HMM beats the baseline by more than 3,900 BIC points (@tbl-bic): linking the
+stations through shared states is by far the biggest improvement. Among the HMMs, BIC
+falls by 309 points from 3 to 4 states but only by 49 from 4 to 5. $K = 5$ has the lowest
+BIC, but I keep $K = 4$ for three reasons: the improvement flattens after 4 states (an
+"elbow"); the paper chose 4 states, so the states can be compared with theirs; and the
+fifth state is poorly pinned down (for example, its chance of rain at Guaraciaba do Norte
+has a 90% interval of 0.30–0.66, against about ±0.05 for the $K = 4$ states). All three
+HMM fits converged (max $\hat{R}$ ≤ 1.007, min ESS ≥ 405).
+
+## The four weather states {#sec-states}
+
+![Chance of rain at each station in each of the four HMM states (posterior mean), with states sorted from driest (1) to wettest (4). Compare with the paper's Fig. 7. Made by `scripts/06_fit_hmm.jl`.](figures/hmm_K4_cut5.32_state_maps.png){#fig-states width=100%}
+
+The four states (@fig-states) have clear meanings:
+
+- **State 1, dry everywhere:** chance of rain 0.02–0.18 at every station (highest at the
+  coastal station Camocim). It is the most common state, covering 39% of days (most
+  likely state sequence, from the Viterbi algorithm).
+- **State 2, wetter in the south:** Barbalha 0.60, Campos Sales 0.49 and Acopiara 0.45 in
+  the south (and 0.47 at Ibiapina, the wettest station overall), but Canindé 0.10 and Boa
+  Viagem 0.17 in the centre (17% of days).
+- **State 3, wetter in the north and east:** Aracoiaba 0.81, Ibiapina 0.78, Canindé 0.68,
+  Guaraciaba do Norte 0.64 and Camocim 0.62, but only 0.15–0.20 at the three southern
+  stations (20% of days).
+- **State 4, wet everywhere:** 0.71–0.96 at every station (24% of days).
+
+::: {#tbl-trans}
+
+| From \\ to | 1 | 2 | 3 | 4 |
+|:--|--:|--:|--:|--:|
+| 1 (dry)   | **0.79** | 0.11 | 0.10 | 0.01 |
+| 2 (south) | 0.22 | **0.48** | 0.12 | 0.18 |
+| 3 (north) | 0.16 | 0.10 | **0.56** | 0.19 |
+| 4 (wet)   | 0.02 | 0.15 | 0.12 | **0.71** |
+
+HMM transition matrix (posterior mean): the chance that tomorrow is in each state (columns) given today's state (rows). Compare with the paper's Table 2. From `hmm_K4_cut5.32_transitions.csv`.
+
+:::
+
+The dry and wet states are the most persistent (@tbl-trans). Once in the dry state, the
+weather stays there with probability 0.79 per day, so a visit lasts on average
+1/(1 − 0.79) ≈ 4.7 days. The weather almost never jumps straight between the dry and wet
+states (0.01 and 0.02); it usually passes through one of the two partly wet states.
+
+<!-- CHAN: if you have the paper open, add one sentence comparing with its Fig. 7 (do
+their two middle states also split north vs. south?) and its Table 2 (are their
+staying probabilities similar to 0.79 / 0.48 / 0.56 / 0.71?). -->
+
+## Baseline vs. HMM: what each model reproduces {#sec-compare}
+
+::: {#tbl-compare}
+
+| Statistic | Observed | Baseline | HMM |
+|:----------------------------------------------|------------:|--------------------:|--------------------:|
+| Wet-day frequency: mean abs. error           |   —   | 0.001          | 0.002          |
+| Persistence: mean abs. error                 |   —   | 0.001          | 0.056          |
+| Persistence: stations inside 90% range       |   —   | 10 of 10       | 2 of 10        |
+| Correlation: mean abs. error (45 pairs)      |   —   | 0.394          | 0.030          |
+| Correlation: pairs inside 90% range          |   —   | 0 of 45        | 37 of 45       |
+| Share of days with all 10 stations dry       | 0.220 | 0.009          | 0.207          |
+| Share of days with all 10 stations wet       | 0.049 | 0.000          | 0.034          |
+| Mean dry-spell length (days)                 | 4.33  | 4.33 [4.18, 4.48] | 3.79 [3.42, 4.19] |
+| Longest dry spell per season (days)          | 15.6  | 13.0 [12.4, 13.6] | 13.9 [12.4, 15.7] |
+
+Observed statistics vs. 500 simulations from each model (mean, with 90% range in brackets). Persistence = P(wet today given wet yesterday). The longest dry spell is averaged over stations and seasons. From `compare_K4_cut5.32_summary.csv` (`scripts/08_simulate_compare.jl`).
+
+:::
+
+The two models fail in opposite ways (@tbl-compare). The baseline gets each station
+right **on its own**, because it is fitted to exactly those numbers, but it misses how
+the stations rain **together**. It simulates almost no correlation between stations,
+while the observed correlations average about 0.4. In the observations, 22% of days are
+dry at all 10 stations; in the baseline, such days happen 0.9% of the time. The HMM
+reproduces how the stations rain together (37 of 45 correlations inside the simulated
+range; all-dry days 20.7% vs. 22.0%), but its persistence is too low at every station
+(outside the simulated range at 8 of 10). Because each station's wet/dry is a fresh draw every day given the state, the
+HMM's dry spells are too short on average (3.8 vs. 4.3 days).
+
+![Chance that a dry spell lasts at least L days (all stations pooled; log scale): observations (dots) vs. simulations from the baseline and the HMM (lines: mean; bands: 90% range). Compare with the paper's Fig. 6. Made by `scripts/08_simulate_compare.jl`.](figures/compare_K4_cut5.32_dry_spells.png){#fig-spells width=52%}
+
+For the hazard, the long dry spells matter most (@fig-spells). Both models follow the
+observed distribution up to about 10 days, but beyond that the observed long dry spells
+are clearly more common than either model simulates. At 20 days they are about 2–3 times
+more common (read from the figure). The HMM does somewhat better than the baseline in
+the tail, and its range for the longest dry spell per season (12.4–15.7 days) only just
+includes the observed 15.6 days. **Both models understate long dry spells**, and this
+carries into the NHMM, which uses the same within-state assumption.
+
+## NHMM: does the climate signal change the weather states? {#sec-nhmm-results}
+
+The NHMM's states are almost the same as the HMM's (every $p_{ks}$ within 0.02), so the
+covariate acts as assumed, through the transitions. Its effect is large and clearly
+different from zero (@tbl-effect). In a dry-looking year ($x = -1$) the dry state covers
+56% of days, against 18% in a wet-looking year ($x = +1$). The wet state and the northern
+state gain what the dry state loses, while the southern state (state 2) does not change.
+
+::: {#tbl-effect}
+
+| State | Share of days, dry-looking year | Share of days, wet-looking year | Difference [90% interval] | P(stay), dry → wet year |
+|:-----------|----------------:|----------------:|:----------------------|:----------------|
+| 1 (dry)   | 0.56 | 0.18 | −0.39 [−0.46, −0.31] | 0.83 → 0.69 |
+| 2 (south) | 0.18 | 0.18 | −0.00 [−0.05, +0.05] | 0.46 → 0.49 |
+| 3 (north) | 0.12 | 0.28 | +0.15 [+0.10, +0.21] | 0.41 → 0.64 |
+| 4 (wet)   | 0.14 | 0.37 | +0.23 [+0.16, +0.30] | 0.60 → 0.76 |
+
+NHMM: long-run share of days in each state, and the chance of staying in a state from one day to the next, in a dry-looking ($x = -1$) and a wet-looking ($x = +1$) year. From `nhmm_K4_cut5.32_effect.csv` (`scripts/09_fit_nhmm.jl`).
+
+:::
+
+BIC does not settle whether the covariate is worth its 12 extra parameters: the NHMM's
+log-likelihood is 37 points higher than the HMM's, but its BIC is 18 points worse
+(@tbl-bic). BIC charges each $b_{ij}$ as if it were learned from 2,160 separate days,
+when in fact it is learned from how 24 seasons differ. If the 12 covariate coefficients
+were charged $\ln 24$ each instead, the NHMM would have the lower BIC. I therefore rely on the out-of-sample test below instead. Convergence of
+the full NHMM fit was good but not perfect: 75 of 76 reported quantities had
+$\hat{R} < 1.01$. The exception (1.015, the chance of moving from state 1 to 3 in a
+wet-looking year) differed between the two chains by 0.01 (0.16 vs. 0.17), and the
+minimum ESS was 1,213.
+
+## Can we tell ahead of time? Out-of-sample test {#sec-cv}
+
+Fitted to all 24 years, the NHMM's predicted longest dry spell follows the observed one
+with correlation 0.70, and the share of all-dry days with 0.86. In the driest-looking
+third of years the observed longest dry spell averaged 20.0 days (NHMM 18.3, HMM 13.9);
+in the wettest-looking third, 9.7 days (NHMM 9.9, HMM 13.8). The HMM, by design, predicts
+the same value every year.
+
+![Each year, predicted by a model fitted only to the other half of the years: NHMM (blue line, with 90% range of simulated seasons), straight line on ECHAM rain (orange), climatology (grey dashes), and observed (dots). Top: longest dry spell, averaged over the 10 stations; bottom: share of days with all 10 stations dry. Made by `scripts/10_nhmm_crossval.jl`.](figures/nhmm_cv_K4_cut5.32_by_year.png){#fig-cv width=66%}
+
+::: {#tbl-cv}
+
+| Method | Longest dry spell: correlation | Longest dry spell: skill | All-dry days: correlation | All-dry days: skill |
+|:----------------------------------------|---------------:|---------------:|---------------:|---------------:|
+| NHMM                        | 0.65 | 0.39 | 0.82 | 0.63 |
+| NHMM, bias-corrected        | 0.64 | 0.50 | 0.82 | 0.65 |
+| Straight line on ECHAM rain | 0.66 | 0.53 | 0.84 | 0.75 |
+| Climatology (training average) | — | 0 | — | 0 |
+
+Out-of-sample scores over the 24 years (two-fold cross-validation). Skill = 1 − MSE/MSE(climatology). From `nhmm_cv_K4_cut5.32_skill.csv`.
+
+:::
+
+On years it never saw, the NHMM still follows the observed ups and downs: correlation
+0.65 for the longest dry spell and 0.82 for all-dry days, only a little below the
+in-sample 0.70 and 0.86, so the in-sample result was not just memorization (@fig-cv,
+@tbl-cv). Its raw predictions are too low for the longest dry spell in 17 of 24 years
+(average 13.4 vs. 15.6 days observed; for example, 1980: 25.3 observed vs. 14.0
+predicted), which matches the too-short dry spells in @sec-compare. Correcting that bias
+with the training years raises the skill from 0.39 to 0.50. The simple straight line on
+ECHAM rain scores **as well or slightly better** on both statistics. However, it can
+give impossible answers: for 1985 it predicts that −7% of days are all dry.
+
+The two cross-validation fits, each trained on only 12 seasons, did not fully converge
+(max $\hat{R}$ = 1.04 and 1.17). The scores above therefore measure the method as it was
+actually run. A short pilot run gave nearly the same scores (correlation 0.63 vs. 0.65
+for the longest dry spell), and the scores compare predicted and observed dry spells,
+which do not depend on how the states are numbered. Both facts suggest that the
+predictions are not sensitive to the poor convergence.
+
+## Dry-spell risk for the water manager {#sec-risk}
+
+![Chance that a typical station has a dry spell of at least 10, 15 or 20 days in the season: NHMM in a dry-looking, average and wet-looking year and the HMM (circles, with 90% posterior intervals), and observed (diamonds) in the driest-looking third, all, and wettest-looking third of years. Made by `scripts/10_nhmm_crossval.jl`.](figures/nhmm_K4_cut5.32_dryspell_risk.png){#fig-risk width=66%}
+
+::: {#tbl-risk}
+
+| | ≥ 10 days | ≥ 15 days | ≥ 20 days |
+|:--------------------------------------------|:-------------------|:-------------------|:-------------------|
+| NHMM, dry-looking year ($x = -1$) | 0.91 [0.86, 0.95] | 0.62 [0.52, 0.71] | 0.34 [0.24, 0.44] |
+| NHMM, average year ($x = 0$)      | 0.75 [0.67, 0.82] | 0.36 [0.28, 0.45] | 0.14 [0.09, 0.21] |
+| NHMM, wet-looking year ($x = +1$) | 0.46 [0.34, 0.57] | 0.13 [0.07, 0.20] | 0.03 [0.01, 0.06] |
+| HMM, any year                     | 0.75 [0.68, 0.82] | 0.37 [0.30, 0.46] | 0.15 [0.10, 0.21] |
+| Observed, driest-looking third    | 0.96 | 0.79 | 0.45 |
+| Observed, all years               | 0.76 | 0.50 | 0.26 |
+| Observed, wettest-looking third   | 0.48 | 0.14 | 0.04 |
+
+Chance that a typical station has a dry spell of at least L days in the season (posterior mean, 90% interval). From `nhmm_K4_cut5.32_dryspell_risk.csv`.
+
+:::
+
+The climate signal moves the risk a lot (@fig-risk, @tbl-risk). According to the NHMM,
+the chance of a dry spell of 15 days or more is 0.62 in a dry-looking year, 0.36 in an
+average year and 0.13 in a wet-looking year, while the HMM gives 0.37 every year. The
+observations show the same pattern, even more strongly: 0.79 in the driest-looking third
+of years, 0.50 overall and 0.14 in the wettest-looking third. The NHMM matches the
+observations in wet-looking years, but it **understates the risk in dry-looking and
+average years**. The observed 0.79 lies above the NHMM's 90% interval (0.52–0.71).
 
 # Discussion {#sec-discussion}
 
-TODO: Compare the approaches: where do they agree, and where do they disagree? Which
-assumption matters, and how do you know?
+**Which assumption matters?** Both do, for different questions. Linking the stations
+through shared states (baseline → HMM) matters for anything regional. The baseline almost
+never produces a day that is dry everywhere (0.9% of days vs. 22% observed), so it would
+badly understate a dry spell that hits all of a reservoir system's catchments at once.
+For a single station's spell lengths, the baseline is as good as the HMM or slightly
+better. Letting the odds change from year to year (HMM → NHMM) matters for the question
+"can we tell ahead of time?". The HMM gives every year the same 37% chance of a
+15-day dry spell, while the NHMM gives 13% to 62% depending on the forecast, and the
+observations confirm that range.
 
-TODO: Credibility: what the checks in @sec-methods showed.
+**How credible are the results?** Four checks support them. (1) The HMM fits converged,
+and the full NHMM fit converged except for one quantity that was barely above the
+threshold. (2) The NHMM keeps most of its skill on years it was not fitted to. (3) Its
+states and covariate effect make physical sense: drier-looking years spend more days in
+the all-dry state, and the effect's 90% intervals exclude zero. (4) The observed risks in
+dry- and wet-looking years move the same way as the model's. Four weaknesses limit them.
+(1) Both models make long dry spells too rare, because persistence at each station comes
+only through the shared state. In dry-looking years the NHMM's risk of a 15-day dry spell
+(0.62) is below the observed 0.79, so **the model's risks should be read as a lower
+bound**. (2) The covariate uses observed SSTs, so the skill is a best case; a real
+January forecast would be less skillful. (3) The out-of-sample fits did not fully
+converge. (4) A straight line on ECHAM rain predicts the seasonal statistics as well as
+the NHMM. The NHMM's added value is therefore not better seasonal prediction. It is that
+one model produces realistic daily wet/dry sequences at all 10 stations at once, from
+which any statistic can be computed (for example, to drive a reservoir model), and those
+sequences are never impossible.
 
-TODO: Sensitivity to the wet-day cutoff (5.32 mm vs. the second cutoff): did the
-conclusions change?
+**Comparison with Robertson et al. (2004).** With a different dataset, a different
+wet-day definition and a shorter record, my results agree with their main choices and
+findings as summarized in @sec-intro. Four states is a reasonable number: it sits at the
+elbow of BIC, though $K = 5$ scores slightly better. A GCM's seasonal rainfall carries
+year-to-year information down to daily rain occurrence through the NHMM. My check against
+independent Markov chains is the same kind as their Table 1. Here the HMM reproduces the
+correlation between stations far better (mean error 0.03 vs. 0.39), at the cost of
+slightly too little persistence.
 
-TODO: Covariate checks (leading PC vs. local 3-square average; PCA area): see
-LATER_CHECKS.md.
+<!-- CHAN: if you have the paper, add 1–2 sentences with their numbers: e.g., did their
+HMM also under-simulate persistence or long dry spells (Table 1, Fig. 6)? How strong was
+their NHMM's interannual skill? -->
 
-TODO: Was the prediction from the proposal right? (A wrong prediction costs no points.)
-
-TODO: Limitations (grid squares vs. gauges, shorter record, approximate wet-day targets, ...).
+**Limitations.** (1) Grid-square averages are not gauges, and the 5.32 mm cutoff was
+tuned to the paper's wet-day fractions; I did not test a second cutoff (e.g., 1 mm), so
+I cannot say how much the states and spell lengths depend on it. (2) $K$ was chosen by
+BIC, the elbow and the paper's choice, not by cross-validation as planned. (3) The
+covariate is a local average of ECHAM rain over three grid squares, not the planned
+principal component or the paper's canonical correlation analysis; a larger-scale
+pattern might carry more (or less) signal. (4) There are only 24 seasons, so each
+observed tercile has 8 seasons and its observed risks are themselves uncertain. (5) A
+model in which each station's rain also depends on its own previous day, as well as on
+the state, could fix the too-short dry spells. I did not try one.
 
 # Conclusion {#sec-conclusion}
 
-TODO: The answer to the hazard question, and what it means for the decision.
+Dry spells in Ceará's February–April season are much longer in some years than in
+others: the longest dry spell, averaged over the 10 stations, ranged from 5.6 days (1985)
+to 26.5 days (1981). Much of this can be told ahead of time from the seasonal
+climate-model rainfall. On years they were not fitted to, both the NHMM and a simple
+regression on ECHAM rain follow the year-to-year changes (correlation about 0.65 for the
+longest dry spell and 0.82 for regional all-dry days). For the water manager, this means
+the following. When the seasonal forecast looks dry, a dry spell of at least 15 days at a
+typical station is likely (NHMM 62%; 79% observed in such years), nearly twice the chance
+in an average year (36%). When it looks wet, such a dry spell is unlikely (about 13%).
+Because the models understate long dry spells, these risks are a floor, and the case
+for saving extra water in a dry-looking year is, if anything, stronger than the model
+says. Two cautions apply: the forecast here used observed ocean temperatures (a best
+case), and for a single seasonal number a simple regression does as well as the NHMM,
+whose real value is realistic daily rain scenarios at all 10 stations.
 
 # Reproducibility {.unnumbered}
 
-All code is in the project repository. Follow the README to reproduce every figure and
-number: run the scripts in `scripts/` in order, then render this file with
-`quarto render index.qmd`.
+All code is in the project repository; the README explains how to reproduce every figure
+and number. In short: run `scripts/00_setup.jl` to `scripts/10_nhmm_crossval.jl` in order
+(the scripts save their results to `data/processed/` and `figures/`), then render this file
+with `quarto render index.qmd`.
 
 # References {.unnumbered}
 
