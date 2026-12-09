@@ -67,12 +67,12 @@ quick_test = false      # true: small run to check the code; false: the real run
 #      i.e. NOT converged with only 12 training seasons.
 #   2. Dec 8 night: n_draws = 2000 (same as the full fit in 09, which converged),
 #      parallel_chains = true, cv_label = "_2000draws" (so it does not overwrite run 1).
-n_draws    = quick_test ? 100 : 1000   # per chain, for each cross-validation fold
+n_draws    = quick_test ? 100 : 2000   # per chain, for each cross-validation fold
 n_chains   = quick_test ? 1 : 2
-parallel_chains = false     # true: the chains run at the same time (MCMCThreads; needs Julia
+parallel_chains = true      # true: the chains run at the same time (MCMCThreads; needs Julia
                             # started with several threads, check Threads.nthreads());
                             # false: one after the other (MCMCSerial)
-cv_label   = ""             # added to the cross-validation file names ("" = no label)
+cv_label   = "_2000draws"   # added to the cross-validation file names ("" = no label)
 n_sim_year = quick_test ? 50 : 300     # simulated seasons per year (Part B)
 n_post     = quick_test ? 50 : 200     # posterior draws used in Part A
 n_per_draw = 50                        # seasons simulated per draw in Part A
