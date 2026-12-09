@@ -1,0 +1,86 @@
+---
+format:
+  pdf:
+    fontsize: 11pt
+    geometry: margin=0.75in
+    number-sections: false
+    colorlinks: true
+    include-in-header:
+      text: |
+        \usepackage{enumitem}
+        \setlist{nosep, topsep=2pt, leftmargin=1.3em}
+        \RedeclareSectionCommand[beforeskip=1.4ex, afterskip=0.5ex]{section}
+        \RedeclareSectionCommand[beforeskip=1.4ex, afterskip=0.5ex]{subsection}
+        \AtBeginDocument{\thispagestyle{empty}}
+---
+
+```{=latex}
+\begin{center}{\Large\bfseries Memo: planning for long dry spells in Ceará's rainy season}\end{center}
+```
+
+<!--
+NOTES TO SELF (not printed):
+- One page, no equations, no jargon. Render with:  quarto render memo.qmd  -> memo.pdf
+- Every number comes from index.qmd (the paper): 5.6 and 26.5 days (Conclusion);
+  0.62 / 0.36 / 0.13 and 0.79 / 0.14 (Table 6, nhmm_K4_cut5.32_dryspell_risk.csv);
+  5.32 mm and 55 km (Data section).
+- "About 8 in 10 locations each year": the observed 0.79 is the share of station-seasons
+  with a 15+ day dry spell in the 8 driest-looking seasons, which equals the average, over
+  those seasons, of the share of the 10 stations that had one.
+-->
+
+**To:** Water allocator, COGERH (Ceará water management company)\
+**From:** Chan Kim, CEVE 543, Rice University\
+**Date:** December 8, 2026\
+**Subject:** Should you plan more cautiously when the seasonal forecast looks dry?
+
+## 1. Recommendation
+
+- **If the seasonal forecast looks dry:** plan to save more water than usual. The chance
+  of a long dry spell is well above normal, and the real chance is probably even higher
+  than the model says, because the model underestimates long dry spells. But the forecast
+  is imperfect, and a real January forecast is less accurate than the best case tested
+  here, so keep the extra saving moderate and decide it together with inflow forecasts and
+  current reservoir storage.
+- **If it looks about average:** plan as usual; the risk of a long dry spell is about
+  normal.
+- **If it looks wet:** no extra conservation is needed; a long dry spell is unlikely
+  (about 1 in 8).
+
+## 2. What this rests on
+
+I studied daily rain at 10 locations across Ceará, February–April 1979–2002, with a model
+of dry and wet days whose odds each year shift with a seasonal forecast of rain.
+
+- **Dry spells vary a lot from year to year.** The longest run of dry days in the season,
+  averaged over the 10 locations, ranged from under 6 days (1985) to over 26 days (1981).
+- **The forecast moves the risk.** Chance that a typical location gets a dry spell of 15
+  days or more: about 6 in 10 when the forecast looks dry, 1 in 3 in an average year, and
+  1 in 8 when it looks wet.
+- **The past record shows the same pattern, even more strongly.** In the 8 driest-looking
+  years, on average about 8 of every 10 locations had such a dry spell each year; in the 8
+  wettest-looking years, about 1 in 7. Tested on years it had not been built from, the
+  model still followed the ups and downs from one year to the next.
+
+## 3. How sure is this?
+
+- **The model's risks are a floor.** The model makes long dry spells too rare: in
+  dry-looking years it gave about 6 in 10, but about 8 in 10 actually happened.
+- **The forecast tested here is a best case.** It was made with the ocean temperatures
+  that actually happened. A real forecast issued in January would be less accurate.
+- **Only 24 years of data.** Each group of 8 years is small, so the past percentages are
+  uncertain.
+- **Rain days, not amounts.** The model says whether it rains, not how much; it does not
+  forecast inflow.
+
+## 4. What would change this advice
+
+- **A weaker real forecast.** If a real January forecast tracks the season much worse than
+  the best case used here, the forecast deserves less weight.
+- **A different definition of a rainy day.** I counted a day as rainy above 5.32 mm
+  (averaged over a 55 km square). If another definition (such as 1 mm) moved the risks a
+  lot, the numbers would change.
+- **Your own costs.** How much it costs a reservoir's users to hold back water that turns
+  out not to be needed, compared with how much it costs them to run short.
+
+*Methods, data and the evidence for every number: the accompanying paper and code.*
