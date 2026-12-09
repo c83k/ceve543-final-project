@@ -1,0 +1,22 @@
+source,threshold_days,prob,q05,q95
+"NHMM, dry-looking year (x = -1)",10,0.907,0.858,0.946
+"NHMM, dry-looking year (x = -1)",15,0.621,0.518,0.71
+"NHMM, dry-looking year (x = -1)",20,0.344,0.238,0.436
+"NHMM, average year (x = 0)",10,0.746,0.672,0.822
+"NHMM, average year (x = 0)",15,0.36,0.282,0.45
+"NHMM, average year (x = 0)",20,0.141,0.092,0.206
+"NHMM, wet-looking year (x = +1)",10,0.456,0.34,0.568
+"NHMM, wet-looking year (x = +1)",15,0.13,0.07,0.204
+"NHMM, wet-looking year (x = +1)",20,0.033,0.01,0.064
+"HMM, any year (no forecast)",10,0.751,0.676,0.82
+"HMM, any year (no forecast)",15,0.37,0.296,0.46
+"HMM, any year (no forecast)",20,0.148,0.096,0.208
+"Observed, driest-looking third of years",10,0.962,NaN,NaN
+"Observed, driest-looking third of years",15,0.788,NaN,NaN
+"Observed, driest-looking third of years",20,0.45,NaN,NaN
+"Observed, all years",10,0.763,NaN,NaN
+"Observed, all years",15,0.504,NaN,NaN
+"Observed, all years",20,0.258,NaN,NaN
+"Observed, wettest-looking third of years",10,0.475,NaN,NaN
+"Observed, wettest-looking third of years",15,0.138,NaN,NaN
+"Observed, wettest-looking third of years",20,0.038,NaN,NaN

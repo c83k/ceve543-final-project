@@ -1,0 +1,9 @@
+statistic,method,correlation,skill_vs_climatology
+longest dry spell (avg. over stations),NHMM,0.649,0.389
+longest dry spell (avg. over stations),"NHMM, bias-corrected",0.639,0.498
+longest dry spell (avg. over stations),straight line on ECHAM,0.663,0.528
+longest dry spell (avg. over stations),climatology (training average),NaN,0.0
+share of days all 10 stations dry,NHMM,0.824,0.63
+share of days all 10 stations dry,"NHMM, bias-corrected",0.823,0.651
+share of days all 10 stations dry,straight line on ECHAM,0.843,0.748
+share of days all 10 stations dry,climatology (training average),NaN,0.0
