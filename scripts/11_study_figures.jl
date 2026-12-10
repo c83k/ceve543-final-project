@@ -101,6 +101,7 @@ Lmax = longest_dry(w)
 p1a = bar(1:N, r; color=[v > cutoff_mm ? wet_color : colorant"#b8b8b8" for v in r],
           linecolor=:match, bar_width=0.9, label="",
           ylabel="rain (mm/day)", xlims=(0.3, N + 0.7),
+          ylims=(0, 1.35 * maximum(r)),      # headroom so the legend sits above the tallest bar
           title="(a) Daily rain in the grid square at $(label(st1)), Feb–Apr $(y_dry)")
 hline!(p1a, [cutoff_mm]; color=:red, ls=:dash, lw=1.5, label="cutoff 5.32 mm: above = wet (blue)")
 
@@ -320,12 +321,21 @@ for i in 1:K
                  ylims=(0, 1), xlims=(-2.5, 2.5),
                  title="Today in state $(state_names[i]): chances for tomorrow",
                  xlabel=(i > 2 ? "ECHAM x  (← drier-looking year | wetter-looking year →)" : ""),
-                 ylabel=(isodd(i) ? "probability (stacked)" : ""), legend=(i == 1 ? :bottomleft : false))
+                 ylabel=(isodd(i) ? "probability (stacked)" : ""), legend=false)
     vline!(p, [-1, 1]; color=:black, ls=:dot, label="")
     rug!(p, xs_years, 0.015)
     push!(p8, p)
 end
-plt8 = plot(p8...; layout=(2, 2), size=(1000, 720), left_margin=3Plots.mm, bottom_margin=3Plots.mm,
+# Every panel is filled with colour, so a legend inside any panel would cover data: put it
+# in its own thin strip below the four panels (empty series, one per state colour).
+key8 = plot(; framestyle=:none, legend=:top, legend_columns=K, legendfontsize=9,
+            xlims=(0, 1), ylims=(0, 1))
+for k in 1:K
+    plot!(key8, [NaN], [NaN]; seriestype=:shape, color=state_colors[k], linecolor=:white,
+          label="tomorrow " * state_names[k])
+end
+plt8 = plot(p8..., key8; layout=@layout([a b; c d; e{0.05h}]), size=(1000, 760),
+            left_margin=3Plots.mm, bottom_margin=3Plots.mm,
             plot_title="NHMM: each row of the transition matrix as the dial x turns " *
                        "(ticks at the bottom = the 24 years' x; dotted = x = ±1)",
             plot_titlefontsize=10)
@@ -351,23 +361,54 @@ println("9. dial figures done")
 ## ---------------------------------------------------------------------------
 ## 10. Each year's ECHAM x vs. what happened (in-sample)
 ## ---------------------------------------------------------------------------
-function year_scatter(obs, pred, ttl, ylab)
-    b = [ones(length(by_yr.echam_x)) by_yr.echam_x] \ obs
-    o = sortperm(by_yr.echam_x)
-    p = scatter(by_yr.echam_x, obs; color=:black, ms=5, label="observed",
-                xlabel="ECHAM x (standardized Feb–Apr model rain)", ylabel=ylab, title=ttl,
-                series_annotations=text.(string.(by_yr.year .% 100, pad=2), 6, :left, :bottom))
-    plot!(p, by_yr.echam_x[o], pred[o]; color=:steelblue, lw=2, marker=:circle, ms=3,
-          label="NHMM prediction (in-sample)")
-    plot!(p, [-2.4, 2.3], b[1] .+ b[2] .* [-2.4, 2.3]; color=:darkorange, lw=2, ls=:dash,
-          label=@sprintf("straight line (r = %.2f)", cor(by_yr.echam_x, obs)))
+# Slide version: large text, one shared legend below both panels, r written in the corner.
+# Year labels sit beside each dot; `nudge` moves a label (in fractions of the axis range)
+# where the default spot (just right of the dot) would hit a line or another dot.
+fs10 = (titlefontsize=17, guidefontsize=15, tickfontsize=14)   # ≥1.3× the old sizes, relative to the figure width
+function year_scatter(obs, pred, ttl, ylab, nudge)
+    x = by_yr.echam_x
+    b = [ones(length(x)) x] \ obs
+    o = sortperm(x)
+    xl = (-2.6, 2.45)
+    ylo, yhi = extrema([obs; pred])
+    yl = (ylo - 0.08 * (yhi - ylo), yhi + 0.22 * (yhi - ylo))    # headroom for the r text
+    dx, dy = xl[2] - xl[1], yl[2] - yl[1]
+    p = scatter(x, obs; color=:black, ms=6, label="", xlims=xl, ylims=yl, fs10...,
+                xlabel="Seasonal forecast x   (← drier · wetter →)", ylabel=ylab, title=ttl)
+    plot!(p, x[o], pred[o]; color=:steelblue, lw=2, marker=:circle, ms=3.5, label="")
+    plot!(p, [xl[1], xl[2]], b[1] .+ b[2] .* [xl[1], xl[2]]; color=:darkorange, lw=2, ls=:dash, label="")
+    scatter!(p, x, obs; color=:black, ms=6, label="")        # dots on top of the lines
+    for (xi, yi, yr) in zip(x, obs, by_yr.year)
+        ox, oy, h = get(nudge, yr, (0.012, 0.0, :left))
+        if abs(oy) > 0.03                                    # label moved away: thin line back to its dot
+            plot!(p, [xi, xi + 0.8 * ox * dx], [yi, yi + 0.8 * oy * dy]; color=:gray40, lw=0.8, label="")
+        end
+        annotate!(p, xi + ox * dx, yi + oy * dy, text(string(yr % 100, pad=2), 11, h, :vcenter))
+    end
+    r = replace(@sprintf("r = %.2f", cor(x, obs)), "-" => "−")
+    annotate!(p, xl[1] + 0.03 * dx, yl[2] - 0.05 * dy, text(r, 16, :left, :top))
     p
 end
-plt10 = plot(year_scatter(by_yr.longest_obs, by_yr.longest_nhmm_mean,
-                          "(a) Longest dry spell (avg. over 10 stations)", "days"),
-             year_scatter(by_yr.alldry_obs, by_yr.alldry_nhmm_mean,
-                          "(b) Share of days with all 10 stations dry", "share of days");
-             layout=(1, 2), size=(1000, 430), legend=:topright, bottom_margin=4Plots.mm, left_margin=3Plots.mm)
+nudge_a = Dict(1983 => (-0.012, 0.0, :right), 1985 => (-0.012, 0.0, :right),
+               2002 => (-0.012, 0.0, :right))
+nudge_b = Dict(1983 => (-0.012, -0.045, :right), 1985 => (-0.012, 0.0, :right),
+               1989 => (0.045, 0.07, :left), 1980 => (-0.012, 0.0, :right))
+p10a = year_scatter(by_yr.longest_obs, by_yr.longest_nhmm_mean, "(a) Longest dry spell",
+                    "Longest dry spell\n(days, average of 10 towns)", nudge_a)
+p10b = year_scatter(by_yr.alldry_obs, by_yr.alldry_nhmm_mean, "(b) Days with rain at no town",
+                    "Share of days\nwith rain at no town", nudge_b)
+# Shared key in one row, drawn by hand (GR's multi-column legend makes every column as
+# wide as the longest label, which pushed this row off the edge).
+key10 = plot(; framestyle=:none, legend=false, xlims=(-0.03, 1), ylims=(0, 1), widen=false)
+scatter!(key10, [-0.015], [0.5]; color=:black, ms=6)
+annotate!(key10, 0.005, 0.5, text("observed (one dot per year)", 14, :left, :vcenter))
+plot!(key10, [0.295, 0.335], [0.5, 0.5]; color=:steelblue, lw=2)
+scatter!(key10, [0.315], [0.5]; color=:steelblue, ms=3.5)
+annotate!(key10, 0.345, 0.5, text("NHMM (uses the forecast, fitted to all years)", 14, :left, :vcenter))
+plot!(key10, [0.775, 0.815], [0.5, 0.5]; color=:darkorange, lw=2, ls=:dash)
+annotate!(key10, 0.825, 0.5, text("straight line", 14, :left, :vcenter))
+plt10 = plot(p10a, p10b, key10; layout=@layout([a b; c{0.09h}]), size=(1000, 430) .* 1.3,
+             left_margin=5Plots.mm, bottom_margin=2Plots.mm, right_margin=3Plots.mm)
 savefig(plt10, joinpath(figdir, "study_10_echam_vs_dryspells.png"))
 println("10. year scatter done (labels = last two digits of the year)")
 

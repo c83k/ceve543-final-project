@@ -407,9 +407,13 @@ function year_panel(stat, ylab, title_txt)
     scatter!(p, season_years, by_year[!, "$(stat)_obs"]; color=:black, ms=4, label="Observed")
     return p
 end
+# Legend below the plots: inside the top panel it hid the 1980 and 1981 points.
+p_bottom = year_panel(:alldry, "share of days", "Share of days with all 10 stations dry")
+plot!(p_bottom; xlabel="")      # the legend goes where this "Year" label was
 plt_year = plot(year_panel(:longest, "days", "Longest dry spell in the season (avg. over 10 stations)"),
-                year_panel(:alldry, "share of days", "Share of days with all 10 stations dry");
-                layout=(2, 1), size=(900, 650), legend=:topleft, legendfontsize=7)
+                p_bottom;
+                layout=(2, 1), size=(900, 650), legend=[false :outerbottom], legend_columns=3,
+                legendfontsize=8)
 savefig(plt_year, joinpath(figdir, "nhmm_$(tag)_by_year.png"))
 
 ## ---------------------------------------------------------------------------

@@ -303,21 +303,25 @@ scatter!(plt_sp, Ls, nz(obs.spell_exceed); color=:black, ms=4, label="observed")
 savefig(plt_sp, joinpath(figdir, "compare_$(tag)_dry_spells.png"))
 
 # How many stations are wet on the same day
+nw_labels = Dict("baseline" => "baseline (towns independent)", "HMM" => "HMM (shared weather states)")
 plt_nw = bar(0:S, obs.nwet_frac; color=:steelblue, alpha=0.6, label="observed",
-             xlabel="number of stations wet that day", ylabel="share of days",
-             size=(700, 420), xticks=0:S, title="Do the stations rain together?")
+             xlabel="Number of towns with rain that day (out of 10)", ylabel="Share of all days (2,160)",
+             size=(700, 420), xticks=0:S, title="How widespread is the rain on a given day?",
+             titlefontsize=17, guidefontsize=14, tickfontsize=12, legendfontsize=11,
+             legend=:topright, ylims=(0, 0.3), left_margin=2Plots.mm, bottom_margin=2Plots.mm)   # large text for slides; legend in the empty top-right
 for (k, (name, _)) in enumerate(models)
     m = sp[name][:nwet_frac]
     scatter!(plt_nw, (0:S) .+ (k == 1 ? -0.15 : 0.15), m.mean;
              yerror=(m.mean .- m.lo, m.hi .- m.mean), color=cols[name],
-             markerstrokecolor=cols[name], ms=5, label=name)
+             markerstrokecolor=cols[name], ms=5, label=nw_labels[name])
 end
 savefig(plt_nw, joinpath(figdir, "compare_$(tag)_wet_stations.png"))
 
 # Longest dry spell per season, averaged over seasons, at each station
 plt_ld = scatter(1:S, obs.longest_mean; color=:black, ms=6, label="observed",
                  xticks=(1:S, stations), xrotation=45, size=(800, 450),
-                 ylabel="days", title="Average longest dry spell in a season", bottom_margin=10Plots.mm)
+                 ylabel="days", title="Average longest dry spell in a season", bottom_margin=10Plots.mm,
+                 legend=:outertop, legend_columns=3)   # above the plot: inside, it hid Boa Viagem
 for (k, (name, _)) in enumerate(models)
     m = sp[name][:longest_mean]
     scatter!(plt_ld, (1:S) .+ (k == 1 ? -0.2 : 0.2), m.mean;

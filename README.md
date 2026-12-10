@@ -61,8 +61,8 @@ This installs exactly the versions in `Manifest.toml`. The first time takes seve
 minutes (download and compile). `scripts/00_setup.jl` does the same, activates the
 project and loads all packages.
 
-- Scripts 06–10 run `00_setup.jl` themselves.
-- Script 12 activates the project itself.
+- Scripts 06–10 and 14 run `00_setup.jl` themselves.
+- Scripts 12 and 13 activate the project themselves.
 - Scripts 01–05 and 11 expect the project to be active already. Start Julia with
   `--project=.` from the repository root, or, in the REPL, run
   `include("scripts/00_setup.jl")` once before them.
@@ -85,6 +85,14 @@ quarto render memo.qmd
 
 Script 12 only redraws three figures from saved tables. The `quarto render` commands run
 no Julia code.
+
+The two slide-only figures (not in the paper or memo) come from scripts 13 and 14. Both use
+saved results and refit nothing:
+
+```
+julia --project=. scripts/13_slide_figures.jl
+julia --project=. scripts/14_nhmm_dry_spells.jl
+```
 
 ## Full path: rerun everything (several hours)
 
@@ -116,6 +124,8 @@ header comment.
 | `10_nhmm_crossval.jl` | Part A: dry-spell risk. Part B: two-fold cross-validation (two NHMM fits). Part C: straight-line benchmark. See the two runs below | outputs of 02, 05, 06, 09 | `nhmm_K4_cut5.32_dryspell_risk.csv`, `nhmm_cv_K4_cut5.32<label>_{by_year,skill,folds}.csv`, fold chains `*_fold{A,B}_chain.jls`, `figures/nhmm_K4_cut5.32_dryspell_risk.png`, `figures/nhmm_cv_K4_cut5.32<label>_by_year.png` | run 1: 22 + 107 min; run 2: 17 + 30 min |
 | `11_study_figures.jl` | Explanatory figures for study and the talk (not used in the paper) | outputs of 02–10 | `figures/study_*.png` | 1–2 min |
 | `12_paper_figures.jl` | BIC elbow plot; redraws the K = 4 state maps; three-panel dry-spell risk figure | outputs of 02, 06 (K = 3, 4, 5), 10 | `figures/bic_elbow.png` (Fig. 3), `figures/hmm_K4_cut5.32_state_maps.png` (Fig. 4), `figures/dryspell_risk_panels.png` (Fig. 7) | about 1 min |
+| `13_slide_figures.jl` | Slide version of the dry-spell risk figure (NHMM at x = −1 / 0 / +1, observed, HMM). Plotting only (not used in the paper) | `nhmm_K4_cut5.32_dryspell_risk.csv` (10, Part A) | `figures/dryspell_risk_slide.png` | under 1 min |
+| `14_nhmm_dry_spells.jl` | Adds the NHMM to the dry-spell curve of Fig. 5: 500 simulated 24-season datasets from saved NHMM posterior draws, each season with its own ECHAM x. No refitting (slides only, not used in the paper) | `compare_K4_cut5.32.jls` (08), `nhmm_K4_cut5.32.jls` (09) | `compare_dry_spells_with_nhmm.csv`, `figures/compare_dry_spells_with_nhmm.png` | about 1 min |
 
 Then render: `quarto render index.qmd` and `quarto render memo.qmd`.
 
@@ -129,9 +139,9 @@ a pipeline step.
 ### Settings to check before a full run
 
 - `quick_test = false` in 06, 09 and 10 (`true` runs a small test in a few minutes).
-- `cutoff_mm = 5.32` in scripts 06–12 (all must match).
-- `K`: 06 is run with 3, 4 and 5; scripts 08–12 use `K = 4`.
-- Random seed: every script from 06 to 11 calls `Random.seed!(543)`.
+- `cutoff_mm = 5.32` in scripts 06–12 and 14 (all must match; 13 reads the K = 4, 5.32 mm table).
+- `K`: 06 is run with 3, 4 and 5; scripts 08–12 and 14 use `K = 4`.
+- Random seed: every script from 06 to 11, and 14, calls `Random.seed!(543)`.
 - **Script 10 was run twice**, with different settings. Its file names carry a label so the
   runs do not overwrite each other:
 

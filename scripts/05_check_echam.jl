@@ -123,6 +123,7 @@ p_map = heatmap(lon_w, lat, fma_mean_map';  # heatmap wants lat × lon, hence th
     xlabel = "Longitude (°, negative = West)", ylabel = "Latitude (°)",
     colorbar_title = "mm/day",
     title = "ECHAM4.5 mean Feb–Apr rain, 1979–2002",
+    legend = :outerbottom,   # below the map: inside, it covered grid squares
     size = (900, 500),
     xlims = extrema(lon_w), ylims = extrema(lat))
 draw_station_squares!(p_map; color = :red)
@@ -140,6 +141,7 @@ p_cycle = bar(1:12, clim;
     xticks = (1:12, month_names), legend = false,
     color = [m in fma_months ? :steelblue : :lightgray for m in 1:12],
     ylabel = "mm/day", title = "ECHAM4.5 rain in the squares with stations, by month (1979–2002)",
+    titlefontsize = 11,   # the full title did not fit at the default size
     size = (700, 350))
 savefig(p_cycle, joinpath(figdir, "echam_seasonal_cycle.png"))
 
@@ -197,6 +199,7 @@ p_cor = heatmap(lon_w, lat, cor_map';
     xlabel = "Longitude (°, negative = West)", ylabel = "Latitude (°)",
     colorbar_title = "correlation",
     title = "Correlation: ECHAM Feb–Apr rain at each point vs. CPC Ceará",
+    legend = :outerbottom,   # below the map: inside, it covered grid squares
     size = (900, 500),
     xlims = extrema(lon_w), ylims = extrema(lat))
 draw_station_squares!(p_cor; color = :black)

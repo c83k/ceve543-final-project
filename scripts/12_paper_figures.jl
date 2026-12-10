@@ -108,11 +108,15 @@ for (i, (ttl, nh, hm, ob)) in enumerate(panels)
     q = plot(title=ttl, titlefontsize=12, ylims=(0, 1), xlims=(0.5, 3.5),
              xticks=(1:3, ["≥ 10", "≥ 15", "≥ 20"]), xlabel="Dry spell (days)",
              ylabel=(i == 1 ? "Chance at a typical station" : ""),
-             legend=(i == 2 ? :topright : false), legendfontsize=9,
+             legend=(i == 3 ? :topright : false), legendfontsize=9,
              guidefontsize=11, tickfontsize=10, grid=:y, gridalpha=0.15)
     off = hm === nothing ? [-0.12, 0.12] : [-0.2, 0.2]          # model left, observed right
     model_points!(q, risk_rows(nh), (1:3) .+ off[1], :steelblue, "NHMM (90% interval)")
     hm === nothing || model_points!(q, risk_rows(hm), 1:3, :gray55, "HMM (same every year)")
+    # The legend sits in the wet-looking panel, which is empty above 0.6 (in the middle panel
+    # it covered points). The HMM is not plotted there, so add an empty series for its entry.
+    i == 3 && scatter!(q, [NaN], [NaN]; marker=:circle, ms=6, color=:gray55,
+                       markerstrokecolor=:gray55, label="HMM (same every year)")
     scatter!(q, (1:3) .+ off[2], risk_rows(ob).prob; marker=:diamond, ms=7, color=:black,
              label="Observed")
     push!(risk_panels, q)
@@ -121,4 +125,56 @@ plt_risk = plot(risk_panels...; layout=(1, 3), size=(900, 310), dpi=200,
                 left_margin=4Plots.mm, bottom_margin=5Plots.mm)
 savefig(plt_risk, joinpath(figdir, "dryspell_risk_panels.png"))
 println("Saved figures/dryspell_risk_panels.png")
+
+## ---------------------------------------------------------------------------
+## Year-by-year figures from scripts 09 and 10, redrawn from their saved tables with the
+## legend BELOW the plots: inside the top panel it hid the 1980 and 1981 points (the
+## biggest misses). Same drawing code as 09 and 10 (which now place the legend the same
+## way), so this avoids rerunning those slow scripts. Values in the tables are rounded to
+## 3 decimals, which does not show at this size.
+## ---------------------------------------------------------------------------
+function cv_panel(cv, stat, ylab, title_txt)
+    m = cv[!, "nhmm_" * stat]
+    p = plot(cv.year, m; ribbon=(m .- cv[!, "nhmm_q05_" * stat], cv[!, "nhmm_q95_" * stat] .- m),
+             fillalpha=0.25, lw=2, color=:steelblue, label="NHMM, out-of-sample (mean, 90% range)",
+             xlabel="Year", ylabel=ylab, title=title_txt, titlefontsize=10)
+    plot!(p, cv.year, cv[!, "reg_" * stat]; lw=1.5, color=:darkorange, marker=:utriangle, ms=3,
+          label="Straight line on ECHAM, out-of-sample")
+    plot!(p, cv.year, cv[!, "clim_" * stat]; lw=1.5, ls=:dash, color=:gray,
+          label="Climatology (training average)")
+    scatter!(p, cv.year, cv[!, "obs_" * stat]; color=:black, ms=4, label="Observed")
+    return p
+end
+for label in ["", "_2000draws"]          # cross-validation run 1 (paper Fig. 6) and run 2
+    cv = CSV.read(joinpath(procdir, "nhmm_cv_$(tag)$(label)_by_year.csv"), DataFrame)
+    p_bottom = cv_panel(cv, "alldry", "share of days", "Share of days with all 10 stations dry")
+    plot!(p_bottom; xlabel="")      # the legend goes where this "Year" label was
+    plt_cv = plot(cv_panel(cv, "longest", "days", "Longest dry spell in the season (avg. over 10 stations)"),
+                  p_bottom;
+                  layout=(2, 1), size=(900, 700), legend=[false :outerbottom], legend_columns=2,
+                  legendfontsize=8)
+    savefig(plt_cv, joinpath(figdir, "nhmm_cv_$(tag)$(label)_by_year.png"))
+    println("Saved figures/nhmm_cv_$(tag)$(label)_by_year.png")
+end
+
+function year_panel(by_year, stat, ylab, title_txt)
+    m = by_year[!, "$(stat)_nhmm_mean"]
+    p = plot(by_year.year, m; ribbon=(m .- by_year[!, "$(stat)_nhmm_q05"],
+                                      by_year[!, "$(stat)_nhmm_q95"] .- m),
+             fillalpha=0.25, lw=2, color=:steelblue, label="NHMM (mean, 90% range)",
+             xlabel="Year", ylabel=ylab, title=title_txt, titlefontsize=10)
+    plot!(p, by_year.year, by_year[!, "$(stat)_hmm_mean"]; lw=2, ls=:dash, color=:gray,
+          label="HMM (same every year)")
+    scatter!(p, by_year.year, by_year[!, "$(stat)_obs"]; color=:black, ms=4, label="Observed")
+    return p
+end
+by_year = CSV.read(joinpath(procdir, "nhmm_$(tag)_by_year.csv"), DataFrame)
+p_bottom = year_panel(by_year, :alldry, "share of days", "Share of days with all 10 stations dry")
+plot!(p_bottom; xlabel="")          # the legend goes where this "Year" label was
+plt_year = plot(year_panel(by_year, :longest, "days", "Longest dry spell in the season (avg. over 10 stations)"),
+                p_bottom;
+                layout=(2, 1), size=(900, 650), legend=[false :outerbottom], legend_columns=3,
+                legendfontsize=8)
+savefig(plt_year, joinpath(figdir, "nhmm_$(tag)_by_year.png"))
+println("Saved figures/nhmm_$(tag)_by_year.png")
 p

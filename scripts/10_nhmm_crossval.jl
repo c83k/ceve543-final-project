@@ -418,9 +418,13 @@ function cv_panel(stat, ylab, title_txt)
     scatter!(p, season_years, cv[!, "obs_" * stat]; color=:black, ms=4, label="Observed")
     return p
 end
+# Legend below the plots: inside the top panel it hid the 1980 and 1981 points.
+p_bottom = cv_panel("alldry", "share of days", "Share of days with all 10 stations dry")
+plot!(p_bottom; xlabel="")      # the legend goes where this "Year" label was
 plt_cv = plot(cv_panel("longest", "days", "Longest dry spell in the season (avg. over 10 stations)"),
-              cv_panel("alldry", "share of days", "Share of days with all 10 stations dry");
-              layout=(2, 1), size=(900, 700), legend=:topleft, legendfontsize=7)
+              p_bottom;
+              layout=(2, 1), size=(900, 700), legend=[false :outerbottom], legend_columns=2,
+              legendfontsize=8)
 savefig(plt_cv, joinpath(figdir, "nhmm_cv_$(tag)$(cv_label)_by_year.png"))
 
 println("\nSaved Part A and Parts B–C results to data/processed/ and figures/")
