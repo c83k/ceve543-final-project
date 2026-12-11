@@ -395,8 +395,8 @@ nudge_b = Dict(1983 => (-0.012, -0.045, :right), 1985 => (-0.012, 0.0, :right),
                1989 => (0.045, 0.07, :left), 1980 => (-0.012, 0.0, :right))
 p10a = year_scatter(by_yr.longest_obs, by_yr.longest_nhmm_mean, "(a) Longest dry spell",
                     "Longest dry spell\n(days, average of 10 towns)", nudge_a)
-p10b = year_scatter(by_yr.alldry_obs, by_yr.alldry_nhmm_mean, "(b) Days with rain at no town",
-                    "Share of days\nwith rain at no town", nudge_b)
+p10b = year_scatter(by_yr.alldry_obs, by_yr.alldry_nhmm_mean, "(b) Dry-everywhere days",
+                    "Share of days\nwhen every town was dry", nudge_b)
 # Shared key in one row, drawn by hand (GR's multi-column legend makes every column as
 # wide as the longest label, which pushed this row off the edge).
 key10 = plot(; framestyle=:none, legend=false, xlims=(-0.03, 1), ylims=(0, 1), widen=false)
