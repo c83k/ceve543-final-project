@@ -83,7 +83,7 @@ quarto render index.qmd
 quarto render memo.qmd
 ```
 
-Script 12 only redraws three figures from saved tables. The `quarto render` commands run
+Script 12 only redraws six figures from saved tables (Figs. 3, 4, 6 and 7, plus the run-2 and in-sample year-by-year figures). The `quarto render` commands run
 no Julia code.
 
 The two slide-only figures (not in the paper or memo) come from scripts 13 and 14. Both use
@@ -123,7 +123,7 @@ header comment.
 | `09_fit_nhmm.jl` | Fits the NHMM (NUTS, 2 chains × 2,000 draws) | outputs of 02, 05, 06 (K = 4) | `nhmm_K4_cut5.32_{fit,rain_prob,transitions,effect,by_year}.csv`, `nhmm_K4_cut5.32.jls`, `figures/nhmm_K4_cut5.32_{trace,by_year}.png` | about 41 min (16 threads) |
 | `10_nhmm_crossval.jl` | Part A: dry-spell risk. Part B: two-fold cross-validation (two NHMM fits). Part C: straight-line benchmark. See the two runs below | outputs of 02, 05, 06, 09 | `nhmm_K4_cut5.32_dryspell_risk.csv`, `nhmm_cv_K4_cut5.32<label>_{by_year,skill,folds}.csv`, fold chains `*_fold{A,B}_chain.jls`, `figures/nhmm_K4_cut5.32_dryspell_risk.png`, `figures/nhmm_cv_K4_cut5.32<label>_by_year.png` | run 1: 22 + 107 min; run 2: 17 + 30 min |
 | `11_study_figures.jl` | Explanatory figures for study and the talk (not used in the paper) | outputs of 02–10 | `figures/study_*.png` | 1–2 min |
-| `12_paper_figures.jl` | BIC elbow plot; redraws the K = 4 state maps; three-panel dry-spell risk figure | outputs of 02, 06 (K = 3, 4, 5), 10 | `figures/bic_elbow.png` (Fig. 3), `figures/hmm_K4_cut5.32_state_maps.png` (Fig. 4), `figures/dryspell_risk_panels.png` (Fig. 7) | about 1 min |
+| `12_paper_figures.jl` | BIC elbow plot; redraws the K = 4 state maps; three-panel dry-spell risk figure; redraws the year-by-year figures of 09 and 10 from their saved tables (legend moved below the panels) | outputs of 02, 06 (K = 3, 4, 5), 09, 10 | `figures/bic_elbow.png` (Fig. 3), `figures/hmm_K4_cut5.32_state_maps.png` (Fig. 4), `figures/dryspell_risk_panels.png` (Fig. 7), `figures/nhmm_cv_K4_cut5.32{,_2000draws}_by_year.png` (Fig. 6 is the first), `figures/nhmm_K4_cut5.32_by_year.png` | about 1 min |
 | `13_slide_figures.jl` | Slide version of the dry-spell risk figure (NHMM at x = −1 / 0 / +1, observed, HMM). Plotting only (not used in the paper) | `nhmm_K4_cut5.32_dryspell_risk.csv` (10, Part A) | `figures/dryspell_risk_slide.png` | under 1 min |
 | `14_nhmm_dry_spells.jl` | Adds the NHMM to the dry-spell curve of Fig. 5: 500 simulated 24-season datasets from saved NHMM posterior draws, each season with its own ECHAM x. No refitting (slides only, not used in the paper) | `compare_K4_cut5.32.jls` (08), `nhmm_K4_cut5.32.jls` (09) | `compare_dry_spells_with_nhmm.csv`, `figures/compare_dry_spells_with_nhmm.png` | about 1 min |
 
@@ -173,7 +173,7 @@ version or thread count. The files in `data/processed/` are the ones the paper r
 | Fig. 5 (dry-spell lengths) | `figures/compare_K4_cut5.32_dry_spells.png` | 08 |
 | Table 4 and Section 4.4 (covariate effect, NHMM fit, convergence) | `nhmm_K4_cut5.32_effect.csv`, `nhmm_K4_cut5.32_rain_prob.csv`, `nhmm_K4_cut5.32_fit.csv` ("75 of 76" is printed by 09) | 09 |
 | In-sample correlations 0.70 / 0.86; tercile averages; Conclusion's 5.6 days (1985) to 26.5 days (1981) | `nhmm_K4_cut5.32_fit.csv`, `nhmm_K4_cut5.32_by_year.csv` | 09 |
-| Table 5, Fig. 6, Section 4.5 (cross-validation, run 1) | `nhmm_cv_K4_cut5.32_skill.csv`, `nhmm_cv_K4_cut5.32_by_year.csv`, `nhmm_cv_K4_cut5.32_folds.csv`, `figures/nhmm_cv_K4_cut5.32_by_year.png` | 10 |
+| Table 5, Fig. 6, Section 4.5 (cross-validation, run 1) | `nhmm_cv_K4_cut5.32_skill.csv`, `nhmm_cv_K4_cut5.32_by_year.csv`, `nhmm_cv_K4_cut5.32_folds.csv`, `figures/nhmm_cv_K4_cut5.32_by_year.png` | 10 (figure redrawn by 12) |
 | Section 4.5 convergence check (run 2) | `nhmm_cv_K4_cut5.32_2000draws_{skill,folds,by_year}.csv` | 10 |
 | Table 6, Fig. 7, Section 4.6, and the memo's risk numbers ("about 6 in 10", etc.) | `nhmm_K4_cut5.32_dryspell_risk.csv`, `figures/dryspell_risk_panels.png` | 10 (Part A), 12 |
 | Discussion: all-dry days 20.7% vs. 0.9% (22.0% observed) | `compare_K4_cut5.32_summary.csv` | 08 |
